@@ -1,0 +1,17 @@
+# Runtime / local parser state
+**/spool/
+**/__pycache__/
+*.py[cod]
+*.log
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+progress.json
+
+# Oversized extract; GitHub rejects files >100MB
+TeslaProduct/TestDataAnalysis/unified.csv
+
+# Local editor / binary leftovers
+*.orig
+Untitled
+TeslaProduct/MLEParser/mlaTool/
