@@ -1907,8 +1907,7 @@ def collectDashboardData(
                 "detail": job.get("error") or monitor.get("error"), "count": 1,
             })
         sql = monitor.get("sql") or {}
-        for key, count in (sql.get("foreignKeySkips") or {})
-        items():
+        for key, count in (sql.get("foreignKeySkips") or {}).items():
             if count:
                 failures.append({"type": "foreignKeySkip", "source": job.get("logicalPath"), "detail": key, "count": count})
         for logical, tableStats in (sql.get("tables") or {}).items():
@@ -1972,7 +1971,7 @@ def collectDashboardData(
         {"name": "ZIP 解压", "total": len(zipJobs), "ok": sum(job.get("status") == Common.STATUS_STORED for job in zipJobs), "failed": sum(job.get("status") == Common.STATUS_FAILED for job in zipJobs), "unit": "ZIP job", "source": "etlJob.status", "rule": "stored=解压完成，failed=解压失败", "state": stage.get("stage")},
         {"name": "物理 MLE 枚举", "total": physicalTotal, "ok": len(refs), "failed": max(0, physicalTotal - len(refs)), "unit": "MLE", "source": "ZIP monitor + etlJobRef", "rule": "ZIP 内物理文件数与引用数对账", "state": "physical"},
         {"name": "MLE 入队 / spool", "total": len(refs), "ok": len(mleJobs), "failed": sum(1 for row in mleRows if row.get("spoolSize") is None), "unit": "MLE job", "source": "etlJobRef + spool", "rule": "引用生成 MLE job 且 spool 文件可见", "state": "spool"},
-        {"name": "解码", "total": len(mleJobs), "ok": sum((mon.get("decode") or {}).get("success") is True for mon in monitors), "failed": sum((mon.get("decode") or {}).get("success") is False and (mon.get("decode") or {}).get("error") for mon in monitors), "unit": "MLE job", "source": "monitor.decode", "rule": "decode success=true 计成功", "state": "decode"},
+        {"name": "解码", "total": len(mleJobs), "ok": sum((mon.get("decode") or {}).get("success") is True for mon in monitors), "failed": sum(1 for mon in monitors if (mon.get("decode") or {}).get("success") is False and (mon.get("decode") or {}).get("error")), "unit": "MLE job", "source": "monitor.decode", "rule": "decode success=true 计成功", "state": "decode"},
         {"name": "结构化提取", "total": len(mleJobs), "ok": sum((mon.get("extract") or {}).get("success") is True for mon in monitors), "failed": sum((mon.get("extract") or {}).get("success") is False for mon in monitors), "unit": "MLE job", "source": "monitor.extract", "rule": "extract success=true 计成功", "state": "extract"},
         {"name": "记录去重", "total": dedupeRaw, "ok": dedupeUnique, "failed": max(0, dedupeRaw - dedupeUnique), "unit": "record", "source": "extract.quality.tables", "rule": "raw = unique + dedupe dropped", "state": "dedupe"},
         {"name": "质量校验", "total": nullTotal + dropTotal, "ok": nullTotal, "failed": dropTotal, "unit": "cell/record", "source": "SQL NULL + dropReasons", "rule": "NULL 保留并披露；drop 为明确剔除", "state": "quality"},

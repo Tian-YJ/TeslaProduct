@@ -9,9 +9,10 @@
 progress.json
 
 # Oversized extract; GitHub rejects files >100MB
-TeslaProduct/TestDataAnalysis/unified.csv
+ParametricHealthy/unified.csv
+ParametricHealthy/unified_fact.csv
 
 # Local editor / binary leftovers
 *.orig
 Untitled
-TeslaProduct/MLEParser/mlaTool/
+MLEParser/mlaTool/

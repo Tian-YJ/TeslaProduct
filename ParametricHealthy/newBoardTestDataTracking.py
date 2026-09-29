@@ -96,6 +96,30 @@ UNIFIED_T_FIELDS = [
     "test_startTime",
 ]
 
+FILE_WORKORDER_YIELD = "workorderYield.csv"
+FILE_WORKORDER_SERIAL = "woSn.csv"
+FILE_GPU_MFG_TEST = "gpuMfg.csv"
+FILE_BOARD_MATERIAL = "material.csv"
+FILE_TEST_SENSOR = "sensor.csv"
+FILE_SERIAL_COVERAGE = "snCover.csv"
+FILE_UNIFIED_FACT = "unified.csv"
+FILE_CHAPTERS_XLSX = "chapters.xlsx"
+LEGACY_OUTPUT_NAMES = (
+    "01_workorder.csv",
+    "02_wo_sn.csv",
+    "03_mfg.csv",
+    "04_material.csv",
+    "05_sensor.csv",
+    "coverage.csv",
+    "workorder_yield.csv",
+    "workorder_serial.csv",
+    "gpu_mfg_test.csv",
+    "board_material.csv",
+    "test_sensor.csv",
+    "serial_coverage.csv",
+    "unified_fact.csv",
+)
+
 
 @dataclass(frozen=True)
 class DatabaseConfig:
@@ -190,20 +214,20 @@ class ChapterOutputs:
         self.xlsx_row_counts: dict[str, int] = {}
         self.xlsx_enabled = False
         self._xlsx_limit_warned = False
-        self.field_map = {key: fields for key, _, fields in self.chapter_specs()}
+        self.field_map = {key: fields for key, _, _, fields in self.chapter_specs()}
 
     @staticmethod
-    def chapter_specs() -> list[tuple[str, str, list[str]]]:
+    def chapter_specs() -> list[tuple[str, str, str, list[str]]]:
         return [
-            ("01", "01_workorder.csv", WORKORDER_FIELDS),
-            ("02", "02_wo_sn.csv", WO_SN_FIELDS),
-            ("03", "03_mfg.csv", MFG_FIELDS),
-            ("04", "04_material.csv", MATERIAL_FIELDS),
-            ("05", "05_sensor.csv", SENSOR_FIELDS),
+            ("01", FILE_WORKORDER_YIELD, "workorderYield", WORKORDER_FIELDS),
+            ("02", FILE_WORKORDER_SERIAL, "woSn", WO_SN_FIELDS),
+            ("03", FILE_GPU_MFG_TEST, "gpuMfg", MFG_FIELDS),
+            ("04", FILE_BOARD_MATERIAL, "material", MATERIAL_FIELDS),
+            ("05", FILE_TEST_SENSOR, "sensor", SENSOR_FIELDS),
         ]
 
     def __enter__(self) -> "ChapterOutputs":
-        for key, file_name, fields in self.chapter_specs():
+        for key, file_name, _sheet_name, fields in self.chapter_specs():
             if key == "05" and not self.write_sensor_csv:
                 continue
             handle = (self.out_dir / file_name).open("w", encoding="utf-8", newline="")
@@ -219,8 +243,8 @@ class ChapterOutputs:
             return self
 
         self.xlsx_workbook = Workbook(write_only=True)
-        for key, file_name, fields in self.chapter_specs():
-            sheet = self.xlsx_workbook.create_sheet(title=file_name[:-4])
+        for key, _file_name, sheet_name, fields in self.chapter_specs():
+            sheet = self.xlsx_workbook.create_sheet(title=sheet_name)
             sheet.append(fields)
             self.xlsx_sheets[key] = sheet
             self.xlsx_row_counts[key] = 1
@@ -256,7 +280,7 @@ class ChapterOutputs:
         if self.xlsx_workbook is None:
             return
         if exc_type is None and self.xlsx_enabled:
-            self.xlsx_workbook.save(self.out_dir / "chapters.xlsx")
+            self.xlsx_workbook.save(self.out_dir / FILE_CHAPTERS_XLSX)
             return
         for sheet in self.xlsx_sheets.values():
             try:
@@ -284,8 +308,8 @@ class UnifiedOutput:
             + sensor_fields
         )
         if len(self.fields) != len(set(self.fields)):
-            raise ValueError("Generated unified.csv columns are not unique")
-        self.handle = (out_dir / "unified.csv").open("w", encoding="utf-8", newline="")
+            raise ValueError(f"Generated {FILE_UNIFIED_FACT} columns are not unique")
+        self.handle = (out_dir / FILE_UNIFIED_FACT).open("w", encoding="utf-8", newline="")
         self.writer = csv.DictWriter(self.handle, fieldnames=self.fields, extrasaction="ignore")
         self.writer.writeheader()
         self.fact_counts: dict[str, int] = defaultdict(int)
@@ -1106,7 +1130,7 @@ def write_coverage(
     sensor_counts: Mapping[str, int],
     sensors_requested: bool,
 ) -> None:
-    with (out_dir / "coverage.csv").open("w", encoding="utf-8", newline="") as handle:
+    with (out_dir / FILE_SERIAL_COVERAGE).open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=COVERAGE_FIELDS)
         writer.writeheader()
         for process in process_rows:
@@ -1156,7 +1180,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "Extract WorkOrder -> distinct SN -> weekly material/GPU MFG/testInfo/sensor "
-            "data into chapter files, coverage.csv and a non-cartesian unified.csv."
+            f"data into chapter files, {FILE_SERIAL_COVERAGE} and a non-cartesian {FILE_UNIFIED_FACT}."
         )
     )
     parser.add_argument(
@@ -1196,7 +1220,10 @@ def build_argument_parser() -> argparse.ArgumentParser:
         nargs="*",
         default=[],
         metavar="NAME",
-        help="Sensor whitelist, separated by spaces or commas. Without it, 05_sensor.csv and T sensor columns are omitted.",
+        help=(
+            "Sensor whitelist, separated by spaces or commas. Without it, "
+            f"{FILE_TEST_SENSOR} and T sensor columns are omitted."
+        ),
     )
     parser.add_argument(
         "--facility",
@@ -1267,6 +1294,14 @@ def output_directory(args: argparse.Namespace) -> Path:
     return path
 
 
+def remove_legacy_outputs(out_dir: Path) -> None:
+    for name in LEGACY_OUTPUT_NAMES:
+        path = out_dir / name
+        if path.exists() or path.is_symlink():
+            path.unlink()
+            LOGGER.info("removed legacy output %s", path.name)
+
+
 def run(args: argparse.Namespace) -> Path:
     validate_args(args)
     workorders = flatten_cli_values(args.workorders)
@@ -1285,8 +1320,9 @@ def run(args: argparse.Namespace) -> Path:
         workorders = workorders[: args.limit_wo]
 
     out_dir = output_directory(args)
+    remove_legacy_outputs(out_dir)
     if not sensors:
-        stale_sensor_csv = out_dir / "05_sensor.csv"
+        stale_sensor_csv = out_dir / FILE_TEST_SENSOR
         if stale_sensor_csv.exists():
             stale_sensor_csv.unlink()
     config_50 = DatabaseConfig(
@@ -1325,7 +1361,7 @@ def run(args: argparse.Namespace) -> Path:
         process_rows = select_latest_distinct_sns(process_rows, args.limit_sn, args.sn_cap)
         process_by_sn = {str(row["SN"]): row for row in process_rows}
         if len(process_by_sn) != len(process_rows):
-            raise RuntimeError("02_wo_sn grain violation: SN is not unique after selection")
+            raise RuntimeError("woSn grain violation: SN is not unique after selection")
 
         representatives_by_pair, representatives_by_workorder = representative_workorder_rows(
             workorder_rows

@@ -2488,6 +2488,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ensure-schema", action="store_true", dest="ensureSchema")
     parser.add_argument("--product", help="预建该产品表，例如 G520；不传则入库时按 JSON 产品名建表")
     parser.add_argument("--since", help="从该日开始扫盘，YYYY-MM-DD 或 today，默认 today")
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="不扫盘，只处理队列里 toUnpack/pending（含回收的 running）；用于路径修复后补跑",
+    )
     parser.add_argument("--all-factories", action="store_true", dest="allFactories", help="扫描 /mnt/HDZipPackage 全部工厂 *_1h_zip")
     parser.add_argument("--log-type", default="", dest="logType", help="小时包类型前缀；不传则处理所有命名有效、完整且非空的小时 ZIP")
     parser.add_argument(
@@ -2546,7 +2551,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[recover] reset {recovered} running jobs", flush=True)
     try:
         ingested = 0
-        if args.input:
+        if args.resume and not args.input:
+            print("[resume] skip scan; process existing toUnpack/pending queue", flush=True)
+        elif args.input:
             for item in args.input:
                 ingested += scheduler.ingestTree(Path(item))
         else:
