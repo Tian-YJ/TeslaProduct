@@ -9,8 +9,16 @@
 progress.json
 
 # Oversized extract; GitHub rejects files >100MB
+ParametricHealthy/desktopSync.env
 ParametricHealthy/unified.csv
 ParametricHealthy/unified_fact.csv
+ParametricHealthy/20??-??-??_20??-??-??/
+ParametricHealthy/y[0-9][0-9]w[0-9][0-9]-w[0-9][0-9]/
+ParametricHealthy/periods/
+ParametricHealthy/comparisons/
+ParametricHealthy/resume-prefix.txt
+ParametricHealthy/resume.pid
+ParametricHealthy/.biweeklyParametricHealthy.*
 
 # Local editor / binary leftovers
 *.orig
