@@ -1,0 +1,4 @@
+.details { composes: details from '../../../common/styles/workspace.module.css'; }
+.foot { composes: foot from '../../../common/styles/workspace.module.css'; }
+.linkButton { composes: linkButton from '../../../common/styles/workspace.module.css'; }
+.primary { composes: primary from '../../../common/styles/workspace.module.css'; }

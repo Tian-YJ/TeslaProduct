@@ -1,0 +1,16 @@
+.cards { composes: cards from '../../../common/styles/portal.module.css'; }
+.muted { composes: muted from '../../../common/styles/portal.module.css'; }
+.panel { composes: panel from '../../../common/styles/portal.module.css'; }
+.primary { composes: primary from '../../../common/styles/portal.module.css'; }
+.folder { display: inline-flex; align-items: center; gap: 8px; }
+.folder::before { content: ''; display: inline-block; width: 19px; height: 13px; border: 1px solid currentColor; border-radius: 2px; box-shadow: 0 -3px 0 -1px currentColor; }
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.search { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; max-width: 100%; }
+.search input { width: min(54vw, 220px); min-width: 0; }

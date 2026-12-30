@@ -1,0 +1,59 @@
+.content { composes: content from '../../../common/styles/portal.module.css'; }
+.content:has(> [data-report-layout="wide"]) {
+  max-width: none;
+  padding-inline: clamp(12px, 1.2vw, 24px);
+}
+.nav { composes: nav from '../../../common/styles/portal.module.css'; }
+.navLabel { composes: navLabel from '../../../common/styles/portal.module.css'; }
+.shell { composes: shell from '../../../common/styles/portal.module.css'; }
+
+.nav a { text-decoration: none; }
+
+.productFolders {
+  margin: 0 0 0 12px;
+  padding: 0 0 0 6px;
+  list-style: none;
+  border-left: 1px solid var(--line);
+}
+
+.productFolders .productFolder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.productFolder::before {
+  content: '';
+  flex: 0 0 15px;
+  height: 10px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  box-shadow: 0 -3px 0 -1px currentColor;
+}
+
+.productMenuToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font-weight: 600;
+  text-align: left;
+}
+
+.productMenuToggle:hover { background: var(--tint); }
+
+.productMenuToggle::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.productMenuToggle[aria-expanded='true']::after { transform: rotate(45deg); }

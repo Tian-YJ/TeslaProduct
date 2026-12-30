@@ -1,0 +1,7 @@
+.controls { composes: controls from '../../../common/styles/workspace.module.css'; }
+.danger { composes: danger from '../../../common/styles/workspace.module.css'; }
+.details { composes: details from '../../../common/styles/workspace.module.css'; }
+.foot { composes: foot from '../../../common/styles/workspace.module.css'; }
+.primary { composes: primary from '../../../common/styles/workspace.module.css'; }
+.stack { composes: stack from '../../../common/styles/workspace.module.css'; }
+.textarea { composes: textarea from '../../../common/styles/workspace.module.css'; }

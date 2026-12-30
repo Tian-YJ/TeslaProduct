@@ -1,0 +1,5 @@
+.crumb { composes: crumb from '../../../common/styles/portal.module.css'; }
+.definitions { composes: definitions from '../../../common/styles/portal.module.css'; }
+.muted { composes: muted from '../../../common/styles/portal.module.css'; }
+.panel { composes: panel from '../../../common/styles/portal.module.css'; }
+.scroll { composes: scroll from '../../../common/styles/portal.module.css'; }

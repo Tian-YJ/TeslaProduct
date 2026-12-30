@@ -1,0 +1,6 @@
+.cardCaption { composes: cardCaption from '../../../common/styles/workspace.module.css'; }
+.cards { composes: cards from '../../../common/styles/workspace.module.css'; }
+.controls { composes: controls from '../../../common/styles/workspace.module.css'; }
+.linkButton { composes: linkButton from '../../../common/styles/workspace.module.css'; }
+.muted { composes: muted from '../../../common/styles/workspace.module.css'; }
+.primary { composes: primary from '../../../common/styles/workspace.module.css'; }

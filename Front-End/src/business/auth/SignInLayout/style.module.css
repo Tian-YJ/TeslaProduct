@@ -1,0 +1,5 @@
+.badge { composes: badge from '../../../common/styles/portal.module.css'; }
+.signIn { composes: signIn from '../../../common/styles/portal.module.css'; }
+.signInHeader { composes: signInHeader from '../../../common/styles/portal.module.css'; }
+.signInPage { composes: signInPage from '../../../common/styles/portal.module.css'; }
+.welcome { composes: welcome from '../../../common/styles/portal.module.css'; }

@@ -1,0 +1,7 @@
+.badge { composes: badge from '../../../common/styles/portal.module.css'; }
+.crumb { composes: crumb from '../../../common/styles/portal.module.css'; }
+.filters { composes: filters from '../../../common/styles/portal.module.css'; }
+.muted { composes: muted from '../../../common/styles/portal.module.css'; }
+.panel { composes: panel from '../../../common/styles/portal.module.css'; }
+.scroll { composes: scroll from '../../../common/styles/portal.module.css'; }
+.split { composes: split from '../../../common/styles/portal.module.css'; }

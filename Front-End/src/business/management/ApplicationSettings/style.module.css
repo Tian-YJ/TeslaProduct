@@ -1,0 +1,8 @@
+.choice { composes: choice from '../../../common/styles/workspace.module.css'; }
+.controls { composes: controls from '../../../common/styles/workspace.module.css'; }
+.foot { composes: foot from '../../../common/styles/workspace.module.css'; }
+.muted { composes: muted from '../../../common/styles/workspace.module.css'; }
+.operations { composes: operations from '../../../common/styles/workspace.module.css'; }
+.primary { composes: primary from '../../../common/styles/workspace.module.css'; }
+.selection { composes: selection from '../../../common/styles/workspace.module.css'; }
+.stack { composes: stack from '../../../common/styles/workspace.module.css'; }

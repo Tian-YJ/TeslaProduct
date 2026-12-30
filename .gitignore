@@ -1,26 +1,13 @@
-# Runtime / local parser state
-**/spool/
-**/__pycache__/
-*.py[cod]
-*.log
-*.sqlite
-*.sqlite-wal
-*.sqlite-shm
-progress.json
-
-# Oversized extract; GitHub rejects files >100MB
-ParametricHealthy/desktopSync.env
-ParametricHealthy/unified.csv
-ParametricHealthy/unified_fact.csv
-ParametricHealthy/20??-??-??_20??-??-??/
-ParametricHealthy/y[0-9][0-9]w[0-9][0-9]-w[0-9][0-9]/
-ParametricHealthy/periods/
-ParametricHealthy/comparisons/
-ParametricHealthy/resume-prefix.txt
-ParametricHealthy/resume.pid
-ParametricHealthy/.biweeklyParametricHealthy.*
-
-# Local editor / binary leftovers
-*.orig
-Untitled
-MLEParser/mlaTool/
+node_modules/
+dist/
+.env
+*.local.json
+.venv/
+__pycache__/
+*.pyc
+.portal-state/
+.env.*
+!.env.example
+!.env.*.example
+*.key
+*.pem

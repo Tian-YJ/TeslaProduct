@@ -1,0 +1,1 @@
+.operations { composes: operations from '../../../common/styles/workspace.module.css'; }

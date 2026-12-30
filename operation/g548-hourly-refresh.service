@@ -1,0 +1,10 @@
+[Unit]
+Description=Publish the G548 Weekly Databricks data and archive its hourly report
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/TeslaProduct/TeslaProduct
+EnvironmentFile=-%h/.config/teslaProduct/g548-hourly.env
+ExecStart=%h/TeslaProduct/TeslaProduct/Back-End/.venv/bin/python -B %h/TeslaProduct/TeslaProduct/operation/g548_hourly_refresh.py --development
+TimeoutStartSec=20min
+UMask=0077

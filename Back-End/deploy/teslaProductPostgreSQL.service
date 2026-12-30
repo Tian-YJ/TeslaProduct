@@ -1,0 +1,13 @@
+[Unit]
+Description=TeslaProduct PostgreSQL backup database
+RequiresMountsFor=/data/Database/TeslaProductPostgreSQL
+
+[Service]
+Type=simple
+Environment=LD_LIBRARY_PATH=%h/.local/share/teslaProduct/postgresql-16/usr/lib/x86_64-linux-gnu
+ExecStart=%h/.local/share/teslaProduct/postgresql-16/usr/lib/postgresql/16/bin/postgres -D /data/Database/TeslaProductPostgreSQL/cluster
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=default.target

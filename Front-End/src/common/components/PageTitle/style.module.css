@@ -1,0 +1,3 @@
+.heading { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:20px; }
+.heading p { margin:.45rem 0 0; color:var(--muted); }
+@media (max-width: 680px) { .heading { flex-wrap: wrap; } }

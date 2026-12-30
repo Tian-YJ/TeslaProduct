@@ -1,0 +1,121 @@
+.picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.field { position: relative; }
+.field input { width: 10rem; padding-right: 32px; }
+.field input::-webkit-calendar-picker-indicator { display: none; }
+.field input::-webkit-datetime-edit-week-field:focus,
+.field input::-webkit-datetime-edit-year-field:focus {
+  color: var(--paper);
+  background: var(--link);
+}
+
+.trigger {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  top: 3px;
+  bottom: 3px;
+  right: 5px;
+  width: 28px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.calendarIcon {
+  width: 15px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  background: linear-gradient(currentColor, currentColor) 0 3px / 100% 1px no-repeat;
+}
+
+.calendar {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(17rem, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  padding: 9px;
+  background: var(--paper);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  box-shadow: 0 4px 12px rgb(20 35 50 / 12%);
+  font: 13px/1.25 system-ui, sans-serif;
+}
+
+.calendar button {
+  min-height: 25px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+}
+.calendar button:hover { background: var(--tint); }
+.calendar button:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+.calendar button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.monthNavigation, .actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.monthNavigation { margin-bottom: 5px; font-weight: 700; }
+.arrows { display: flex; gap: 4px; }
+.arrows button { width: 25px; font-size: 17px; }
+.months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.actions { margin-top: 5px; }
+.actions button { color: var(--link); }
+
+.weekdays, .calendar .week {
+  display: grid;
+  grid-template-columns: minmax(2.5rem, 1fr) repeat(7, minmax(0, 1fr));
+  align-items: stretch;
+  text-align: center;
+  white-space: nowrap;
+  padding: 0;
+  border: 1px solid transparent;
+}
+
+.weekdays > span, .week > * {
+  display: grid;
+  place-items: center;
+  min-height: 24px;
+}
+
+.week { width: 100%; }
+.weekNumber { border-right: 1px solid var(--line); }
+.outsideMonth { color: var(--muted); }
+.week[aria-pressed="true"] .outsideMonth { color: inherit; }
+
+.weekScroller {
+  --week-height: 26px;
+  max-height: calc(var(--week-height) * 7);
+  overflow-y: scroll;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  direction: rtl;
+}
+
+.weekdays, .weeks { direction: ltr; }
+.weeks { position: relative; }
+
+.weekdays {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+}
+
+.calendar .week { height: var(--week-height); }

@@ -1,0 +1,11 @@
+.cards { composes: cards from '../../../common/styles/portal.module.css'; }
+.panel { composes: panel from '../../../common/styles/portal.module.css'; }
+.muted { composes: muted from '../../../common/styles/portal.module.css'; }
+.section { margin-top: 20px; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+.filters > div { display: grid; gap: 4px; }
+.filters select, .filters input { min-height: 36px; padding: 5px 8px; border: 1px solid #a6b7ab; border-radius: 5px; color: inherit; background: #fff; }
+.names { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
+.names li { padding: 3px 6px; border-radius: 4px; background: #eef2ee; overflow-wrap: anywhere; }
+.folder { display: inline-flex; align-items: center; gap: 8px; }
+.folder::before { content: ''; width: 19px; height: 13px; border: 1px solid currentColor; border-radius: 2px; box-shadow: 0 -3px 0 -1px currentColor; }

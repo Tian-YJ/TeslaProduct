@@ -1,0 +1,2 @@
+.controls { composes: controls from '../../../common/styles/workspace.module.css'; }
+.details { composes: details from '../../../common/styles/workspace.module.css'; }

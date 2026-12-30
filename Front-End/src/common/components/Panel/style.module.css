@@ -1,0 +1,1 @@
+.panel { composes: panel from '../../styles/workspace.module.css'; }

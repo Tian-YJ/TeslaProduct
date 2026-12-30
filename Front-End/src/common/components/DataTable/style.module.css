@@ -1,0 +1,1 @@
+.scroll { composes: scroll from '../../styles/workspace.module.css'; }

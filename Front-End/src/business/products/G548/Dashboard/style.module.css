@@ -1,0 +1,11 @@
+.cards { composes: cards from '../../../../common/styles/portal.module.css'; }
+.panel { composes: panel from '../../../../common/styles/portal.module.css'; }
+.muted { composes: muted from '../../../../common/styles/portal.module.css'; }
+.section { margin-top: 20px; }
+.names { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
+.names li { padding: 3px 6px; border-radius: 4px; background: #eef2ee; overflow-wrap: anywhere; }
+.trend { display: grid; gap: 7px; padding: 0; list-style: none; }
+.trend li { display: grid; grid-template-columns: minmax(94px, 1fr) minmax(36px, 4fr) minmax(70px, 1fr); gap: 9px; align-items: center; }
+.trend strong { text-align: right; font-variant-numeric: tabular-nums; }
+.track { height: 9px; border-radius: 4px; background: #e7f1e9; overflow: hidden; }
+.track > span { display: block; height: 100%; border-radius: 4px; background: #378659; }

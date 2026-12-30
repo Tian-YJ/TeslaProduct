@@ -1,0 +1,4 @@
+.account { composes: account from '../../../common/styles/portal.module.css'; }
+.badge { composes: badge from '../../../common/styles/portal.module.css'; }
+.brand { composes: brand from '../../../common/styles/portal.module.css'; }
+.topbar { composes: topbar from '../../../common/styles/portal.module.css'; }

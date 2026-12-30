@@ -1,0 +1,68 @@
+.panel { composes: panel from '../../../../common/styles/portal.module.css'; min-width: 0; scroll-margin-top: 16px; }
+.header, .filters, .pages {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.header { justify-content: space-between; margin-bottom: 10px; }
+.header h2, .header h3 { margin: 0; }
+.toolbar { display: grid; gap: 10px; }
+.views { display: flex; flex-wrap: wrap; gap: 8px; }
+.views button { font-weight: 600; }
+.views button[aria-pressed='true'] { border-color: var(--link); background-color: var(--tint); color: var(--link); }
+.filters label { display: inline-flex; align-items: center; gap: 6px; }
+.filters :is(input, select) { max-width: min(20rem, 75vw); }
+.window {
+  composes: muted from '../../../../common/styles/portal.module.css';
+  margin: 4px 0 0;
+  font-size: .88rem;
+}
+.analysisBlock { min-width: 0; border-top: 1px solid var(--line); margin-top: 18px; padding-top: 16px; }
+.chartScroll { overflow-x: auto; }
+.pareto { width: 100%; min-width: 520px; }
+.heatmap { min-width: 30rem; table-layout: fixed; }
+.heatmap th:first-child { width: 40%; }
+.heatmap th, .heatmap td { padding: 4px 6px; }
+.heatmap tbody th { font-size: .85rem; font-weight: 500; overflow-wrap: anywhere; }
+.heatmap th:not(:first-child), .heatmap td { text-align: center; }
+.heatCell { width: 100%; min-height: 32px; padding: 3px 5px; border-color: transparent; font-variant-numeric: tabular-nums; }
+.heatCell[data-level='0'] { background-color: var(--tint); }
+.heatCell[data-level='1'] { background-color: #fceae5; }
+.heatCell[data-level='2'] { background-color: #f8cfc4; }
+.heatCell[data-level='3'] { background-color: #f1a396; }
+.heatCell[data-level='4'] { background-color: #9c2926; color: #fff; }
+.heatCell[aria-pressed='true'] { outline: 2px solid #2555a0; outline-offset: 1px; font-weight: 700; }
+.codeMatrix th:first-child { width: 7rem; }
+.codeMatrix th { padding-block: 7px; }
+.codeMatrix th small { display: block; font-size: .72rem; font-weight: 500; }
+.codeMatrix .heatCell { min-height: 46px; line-height: 1.25; }
+.codeMatrix .heatCell small { display: block; margin-top: 2px; color: inherit; white-space: nowrap; }
+.codeChoice { padding: 3px 7px; border-color: transparent; font-weight: 650; }
+.codeChoice[aria-pressed='true'] { background-color: var(--tint); border-color: var(--link); }
+.noRecords { color: var(--muted); background-color: var(--bg); }
+.focus { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.focus span { max-width: min(30rem, 70vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chart { width: 100%; height: clamp(230px, 33vh, 370px); }
+.rateCounts { margin-top: 8px; }
+.rateCounts summary { cursor: pointer; }
+.rateCounts table { min-width: 35rem; }
+.codes table { min-width: 57rem; }
+.codes td:nth-child(n+5) { font-variant-numeric: tabular-nums; }
+.flow {
+  composes: muted from '../../../../common/styles/portal.module.css';
+  display: block;
+}
+.description {
+  display: inline-block;
+  max-width: 28rem;
+  vertical-align: middle;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pages { justify-content: flex-end; margin-top: 8px; }
+
+@media (min-width: 1560px) {
+  .overviewCharts[data-view='overview'] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+}

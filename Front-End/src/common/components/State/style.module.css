@@ -1,0 +1,4 @@
+.state { font-weight:600; text-transform:capitalize; background:var(--bg); border-radius:5px; padding:3px 8px; white-space:nowrap; }
+.good { background:#eff6e5; color:#426600; }
+.waiting { background:#fff3d9; color:#754600; }
+.bad { background:#fbeded; color:#8a2626; }
