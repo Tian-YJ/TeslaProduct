@@ -1,0 +1,4119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SFC Realtime Parser Monitor</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #071017;
+      --panel: #0e1b25;
+      --panel-2: #122331;
+      --panel-3: #172b3b;
+      --line: rgba(148, 163, 184, 0.22);
+      --text: #e7eef8;
+      --muted: #95a8ba;
+      --soft: #c8d6e5;
+      --cyan: #38d8ff;
+      --green: #57e389;
+      --amber: #ffc857;
+      --red: #ff647c;
+      --violet: #b69cff;
+      --blue: #72a7ff;
+      --shadow: 0 18px 48px rgba(0, 0, 0, 0.34);
+      --radius: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+    }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 12% 8%, rgba(56, 216, 255, 0.12), transparent 34%),
+        radial-gradient(circle at 88% 10%, rgba(255, 200, 87, 0.08), transparent 28%),
+        linear-gradient(135deg, #050b11 0%, #071017 48%, #0b141c 100%);
+      color: var(--text);
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", Arial, sans-serif;
+      font-size: 15px;
+      letter-spacing: 0;
+    }
+
+    .app {
+      width: min(1880px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 22px 0 28px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 16px;
+    }
+
+    .title-block h1 {
+      margin: 0 0 8px;
+      font-size: 34px;
+      line-height: 1.12;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .title-block p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 980px;
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      min-width: 420px;
+    }
+
+    .language-toggle {
+      min-height: 32px;
+      padding: 0 11px;
+      border: 1px solid rgba(56, 216, 255, 0.4);
+      border-radius: 999px;
+      background: rgba(14, 27, 37, 0.76);
+      color: var(--cyan);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .language-toggle:hover,
+    .language-toggle:focus-visible {
+      background: rgba(56, 216, 255, 0.12);
+      outline: 2px solid rgba(56, 216, 255, 0.3);
+      outline-offset: 2px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 32px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(14, 27, 37, 0.76);
+      color: var(--soft);
+      white-space: nowrap;
+    }
+
+    .badge strong {
+      color: #f4fbff;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--muted);
+      box-shadow: 0 0 0 4px rgba(149, 168, 186, 0.12);
+    }
+
+    .dot.live {
+      background: var(--green);
+      box-shadow: 0 0 0 4px rgba(87, 227, 137, 0.14), 0 0 18px rgba(87, 227, 137, 0.55);
+    }
+
+    .dot.warn {
+      background: var(--amber);
+      box-shadow: 0 0 0 4px rgba(255, 200, 87, 0.14), 0 0 18px rgba(255, 200, 87, 0.45);
+    }
+
+    .dot.bad {
+      background: var(--red);
+      box-shadow: 0 0 0 4px rgba(255, 100, 124, 0.14);
+    }
+
+    .flow-strip {
+      display: grid;
+      grid-template-columns: 1.2fr 34px repeat(4, 1fr) 34px 1.1fr;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .flow-node {
+      min-height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(18, 35, 49, 0.78);
+      color: var(--soft);
+      font-weight: 800;
+      text-align: center;
+      padding: 0 10px;
+    }
+
+    .flow-node.source {
+      color: #effcff;
+      background: rgba(16, 75, 95, 0.56);
+      border-color: rgba(56, 216, 255, 0.42);
+    }
+
+    .flow-node.db {
+      color: #fff5cf;
+      background: rgba(91, 65, 18, 0.52);
+      border-color: rgba(255, 200, 87, 0.38);
+    }
+
+    .flow-arrow {
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--cyan));
+      position: relative;
+    }
+
+    .flow-arrow::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      top: -5px;
+      border-left: 9px solid var(--cyan);
+      border-top: 6px solid transparent;
+      border-bottom: 6px solid transparent;
+    }
+
+    .status-bar,
+    .metric,
+    .flow-card,
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, rgba(18, 35, 49, 0.93), rgba(12, 25, 36, 0.94));
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.23);
+    }
+
+    .status-bar {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1fr 1fr;
+      gap: 10px;
+      align-items: stretch;
+      padding: 12px;
+      margin-bottom: 16px;
+      background: rgba(8, 20, 30, 0.84);
+      box-shadow: var(--shadow);
+    }
+
+    .status-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-height: 58px;
+      justify-content: center;
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: var(--radius);
+      padding: 9px 10px;
+      background: rgba(7, 16, 23, 0.36);
+      overflow: hidden;
+    }
+
+    .status-item span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .status-item strong {
+      color: #f7fdff;
+      font-size: 15px;
+      line-height: 1.25;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(130px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .metric {
+      min-height: 118px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .metric .label {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .metric .value {
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.08;
+      color: #f5fbff;
+      word-break: break-word;
+    }
+
+    .metric.bad .value {
+      color: var(--red);
+    }
+
+    .metric.warn .value {
+      color: var(--amber);
+    }
+
+    .metric .sub {
+      color: var(--muted);
+      font-size: 12px;
+      min-height: 16px;
+    }
+
+    .bar {
+      height: 8px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgba(149, 168, 186, 0.16);
+      border: 1px solid rgba(149, 168, 186, 0.08);
+    }
+
+    .bar > span {
+      display: block;
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--cyan), var(--green));
+      transition: width 240ms ease;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(640px, 1.35fr) minmax(360px, 0.85fr);
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .flow-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .flow-card {
+      padding: 14px;
+      min-height: 204px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .flow-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .flow-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .flow-sub {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 4px;
+    }
+
+    .flow-head-tags {
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .flow-mini-tab {
+      display: inline-flex;
+      align-items: center;
+      min-height: 22px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 216, 255, 0.34);
+      background: rgba(8, 22, 31, 0.72);
+      color: #bdefff;
+      font-size: 11px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .lamp {
+      width: 13px;
+      height: 13px;
+      border-radius: 999px;
+      background: var(--muted);
+      margin-top: 4px;
+      box-shadow: 0 0 0 5px rgba(149, 168, 186, 0.12);
+      flex: 0 0 auto;
+    }
+
+    .lamp.live {
+      background: var(--green);
+      box-shadow: 0 0 0 5px rgba(87, 227, 137, 0.12), 0 0 18px rgba(87, 227, 137, 0.58);
+    }
+
+    .lamp.warn {
+      background: var(--amber);
+      box-shadow: 0 0 0 5px rgba(255, 200, 87, 0.14), 0 0 22px rgba(255, 200, 87, 0.5);
+    }
+
+    .lamp.bad {
+      background: var(--red);
+      box-shadow: 0 0 0 5px rgba(255, 100, 124, 0.14);
+    }
+
+    .flow-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .flow-stats div {
+      border: 1px solid rgba(148, 163, 184, 0.13);
+      background: rgba(7, 16, 23, 0.38);
+      border-radius: var(--radius);
+      padding: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      min-width: 0;
+    }
+
+    .flow-stats strong {
+      display: block;
+      color: #f3f9ff;
+      font-size: 18px;
+      margin-bottom: 3px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .last-file {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .last-file strong {
+      color: var(--soft);
+      font-weight: 700;
+    }
+
+    .panel {
+      padding: 14px;
+      overflow: hidden;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .panel-title {
+      font-size: 18px;
+      font-weight: 800;
+      margin: 0;
+      letter-spacing: 0;
+    }
+
+    .panel-note {
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .panel-actions,
+    .date-filter {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .date-filter label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .date-filter input,
+    .date-filter button {
+      min-height: 30px;
+      border: 1px solid rgba(56, 216, 255, 0.35);
+      border-radius: 8px;
+      background: rgba(7, 19, 29, 0.9);
+      color: var(--soft);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 0 9px;
+    }
+
+    .date-filter button {
+      color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .date-filter button:hover,
+    .date-filter button:focus-visible {
+      background: rgba(56, 216, 255, 0.12);
+      outline: 2px solid rgba(56, 216, 255, 0.25);
+      outline-offset: 1px;
+    }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: minmax(540px, 1fr) minmax(540px, 1fr);
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .chart-panel {
+      min-height: 380px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chart-canvas {
+      width: 100%;
+      height: 304px;
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      border-radius: var(--radius);
+      background: #07131d;
+    }
+
+    .daily-charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(460px, 1fr));
+      gap: 12px;
+    }
+
+    .daily-mini-chart {
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      border-radius: var(--radius);
+      background: #07131d;
+      padding: 10px 10px 8px;
+    }
+
+    .daily-mini-scroll {
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+
+    .daily-mini-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #a9bbcd;
+      margin-bottom: 6px;
+    }
+
+    .daily-mini-canvas {
+      height: 260px;
+      min-width: 760px;
+      border: 0;
+    }
+
+    .factory-history-controls {
+      display: flex;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .factory-history-control {
+      display: grid;
+      gap: 4px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .factory-history-control select,
+    .factory-history-control input,
+    .factory-history-control button {
+      min-width: 150px;
+      height: 30px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 7px;
+      background: #0a1823;
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+      padding: 0 28px 0 9px;
+    }
+
+    .factory-history-control button {
+      min-width: auto;
+      padding: 0 10px;
+      color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .factory-date-range-picker {
+      position: relative;
+    }
+
+    .factory-history-control .factory-date-range-trigger {
+      min-width: 220px;
+      text-align: left;
+    }
+
+    .factory-date-calendar {
+      position: absolute;
+      z-index: 1100;
+      top: 36px;
+      left: 0;
+      width: 316px;
+      padding: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.36);
+      border-radius: 9px;
+      background: #10202e;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.48);
+      user-select: none;
+    }
+
+    .factory-date-calendar-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .factory-date-calendar-head strong {
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .factory-date-calendar-head button {
+      min-width: 30px;
+      width: 30px;
+      padding: 0;
+      font-size: 18px;
+    }
+
+    .factory-date-calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+    }
+
+    .factory-date-weekday {
+      display: grid;
+      place-items: center;
+      height: 26px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .factory-date-calendar-grid .factory-date-day {
+      min-width: 0;
+      width: 100%;
+      height: 32px;
+      padding: 0;
+      border-color: transparent;
+      border-radius: 5px;
+      color: var(--soft);
+      transition: background 90ms ease, color 90ms ease, border-color 90ms ease;
+    }
+
+    .factory-date-calendar-grid .factory-date-day:not(:disabled):hover {
+      background: rgba(56, 216, 255, 0.3);
+      border-color: rgba(56, 216, 255, 0.38);
+    }
+
+    .factory-date-day.outside-month {
+      color: #657789;
+    }
+
+    .factory-date-day.in-range {
+      background: rgba(56, 216, 255, 0.2);
+      border-color: rgba(56, 216, 255, 0.24);
+    }
+
+    .factory-date-day.range-edge {
+      background: var(--cyan);
+      color: #041018;
+      font-weight: 900;
+    }
+
+    .factory-date-day:disabled {
+      color: #455563;
+      cursor: not-allowed;
+      background: transparent;
+    }
+
+    .factory-history-chart {
+      position: relative;
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      border-radius: var(--radius);
+      background: #07131d;
+      padding: 10px 10px 8px;
+    }
+
+    .factory-history-canvas {
+      height: 300px;
+      min-width: 1200px;
+      border: 0;
+    }
+
+    .chart-tooltip {
+      position: fixed;
+      z-index: 1000;
+      max-width: min(260px, calc(100vw - 16px));
+      max-height: calc(100vh - 16px);
+      overflow: hidden;
+      padding: 8px 10px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 7px;
+      background: rgba(5, 15, 23, 0.96);
+      color: var(--soft);
+      font-size: 12px;
+      line-height: 1.5;
+      pointer-events: none;
+    }
+
+    .chart-tooltip strong {
+      color: #f5f9ff;
+    }
+
+    .factory-history-legend {
+      margin-bottom: 12px;
+    }
+
+    .factory-history-legend .swatch {
+      height: 10px;
+      width: 18px;
+      border-radius: 2px;
+    }
+
+    .factory-history-legend .swatch.outstanding {
+      background: #6f7f8f;
+    }
+
+    .factory-history-note {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.5;
+      margin: 10px 0 0;
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 22px;
+      height: 3px;
+      border-radius: 999px;
+      background: var(--cyan);
+    }
+
+    .swatch.green {
+      background: var(--green);
+    }
+
+    .swatch.red {
+      background: var(--red);
+    }
+
+    .swatch.amber {
+      background: var(--amber);
+    }
+
+    .swatch.violet {
+      background: var(--violet);
+    }
+
+    .table-wrap {
+      overflow: auto;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: var(--radius);
+      max-height: 424px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 820px;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #10202e;
+      color: #cbd8e5;
+      font-size: 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      padding: 9px 10px;
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 9px 10px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+      color: #dce7f2;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    tbody tr:hover {
+      background: rgba(56, 216, 255, 0.06);
+    }
+
+    .wide-table {
+      min-width: 1120px;
+    }
+
+    .daily-factory-table {
+      min-width: 1520px;
+      font-size: 14px;
+    }
+
+    .daily-factory-table thead th {
+      font-size: 14px;
+      padding: 11px 12px;
+    }
+
+    .daily-factory-table tbody td {
+      padding: 10px 12px;
+    }
+
+    .factory-name {
+      color: #f7fdff;
+      font-weight: 800;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 24px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      color: var(--soft);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .pill.ok {
+      color: #b7ffd0;
+      border-color: rgba(87, 227, 137, 0.34);
+      background: rgba(87, 227, 137, 0.08);
+    }
+
+    .pill.warn {
+      color: #ffe0a0;
+      border-color: rgba(255, 200, 87, 0.36);
+      background: rgba(255, 200, 87, 0.08);
+    }
+
+    .pill.bad {
+      color: #ffc0ca;
+      border-color: rgba(255, 100, 124, 0.34);
+      background: rgba(255, 100, 124, 0.08);
+    }
+
+    .alert-list {
+      display: grid;
+      gap: 10px;
+      max-height: 424px;
+      overflow: auto;
+      padding-right: 2px;
+    }
+
+    .alert-item {
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      border-radius: var(--radius);
+      background: rgba(7, 16, 23, 0.42);
+      padding: 10px;
+    }
+
+    .alert-item .alert-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .alert-title {
+      font-weight: 800;
+      color: #f7fdff;
+    }
+
+    .alert-message {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .empty-state {
+      min-height: 180px;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      text-align: center;
+      border: 1px dashed rgba(148, 163, 184, 0.2);
+      border-radius: var(--radius);
+      padding: 18px;
+      background: rgba(7, 16, 23, 0.26);
+    }
+
+    .config-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(160px, 1fr));
+      gap: 10px;
+    }
+
+    .config-cell {
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: var(--radius);
+      background: rgba(7, 16, 23, 0.32);
+      padding: 10px;
+      min-height: 70px;
+      overflow: hidden;
+    }
+
+    .config-cell span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .config-cell strong {
+      display: block;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 1440px) {
+      .overview-grid {
+        grid-template-columns: repeat(4, minmax(150px, 1fr));
+      }
+
+      .flow-grid {
+        grid-template-columns: repeat(2, minmax(220px, 1fr));
+      }
+
+      .main-grid,
+      .charts-grid,
+      .daily-charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .app {
+        width: min(100vw - 18px, 1880px);
+        padding-top: 10px;
+      }
+
+      .topbar,
+      .badges {
+        align-items: stretch;
+        flex-direction: column;
+        justify-content: flex-start;
+        min-width: 0;
+      }
+
+      .flow-strip,
+      .status-bar,
+      .overview-grid,
+      .flow-grid,
+      .config-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .flow-arrow {
+        display: none;
+      }
+
+      .metric .value {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="topbar" aria-label="Page title">
+      <div class="title-block">
+        <span class="badge"><span id="sourceDot" class="dot warn"></span><span id="sourceText">Waiting for data source</span></span>
+        <h1>SFC Real-Time Ingestion Dashboard</h1>
+        <p>Read-only monitoring for Process, Material, Order, and FA SFC files, from landing, queuing, parsing, and ingestion through daily production summaries, focused on timeliness, efficiency, and exception alerts.</p>
+      </div>
+      <div class="badges">
+        <button id="languageToggle" class="language-toggle" type="button" aria-label="Switch dashboard language to Chinese">中文</button>
+        <span class="badge runtime-head">
+          <span>Total Task Runtime</span>
+          <strong id="runtimeVal">--</strong>
+          <span id="runtimeSub" hidden>Since checkpoint first started</span>
+        </span>
+        <span class="badge">Last Refresh <strong id="lastRefreshText">--</strong></span>
+        <span class="badge">Snapshot Time <strong id="snapshotText">--</strong></span>
+        <span class="badge">Current 30-Minute Window <strong id="windowText">--</strong></span>
+      </div>
+    </section>
+
+    <section class="flow-strip" aria-label="Processing pipeline">
+      <div class="flow-node source">/mnt/HDZipPackage<br />SFC Landing</div>
+      <div class="flow-arrow" aria-hidden="true"></div>
+      <div class="flow-node">Process</div>
+      <div class="flow-node">Material</div>
+      <div class="flow-node">Order</div>
+      <div class="flow-node">FA</div>
+      <div class="flow-arrow" aria-hidden="true"></div>
+      <div class="flow-node db">TeslaDatabase<br />sfcEtlFileCheckpoint</div>
+    </section>
+
+    <section class="status-bar" aria-label="Runtime environment">
+      <div class="status-item"><span>Active Parser Services</span><strong id="daemonText">--</strong></div>
+      <div class="status-item"><span>Ingestion Database</span><strong id="dbText">--</strong></div>
+      <div class="status-item"><span>Landing Root</span><strong id="rootText">--</strong></div>
+      <div class="status-item"><span>Data Endpoint</span><strong id="endpointText">--</strong></div>
+    </section>
+
+    <section class="panel" style="margin-bottom:16px" aria-label="Real-time data status">
+      <div class="panel-head">
+        <h2 class="panel-title">Real-Time Data Status</h2>
+        <span id="liveStateNote" class="panel-note">Read-only checkpoint / DLQ snapshot</span>
+      </div>
+      <div id="liveStateGrid" class="config-grid"></div>
+    </section>
+
+    <section class="overview-grid" aria-label="Overview metrics">
+      <article class="metric">
+        <div class="label">Today's Files</div>
+        <div id="todayFilesVal" class="value">--</div>
+        <div class="sub">Process / Material / Order / FA</div>
+      </article>
+      <article class="metric">
+        <div class="label">Today's Data Rows</div>
+        <div id="todayRowsVal" class="value">--</div>
+        <div class="sub">CSV excluding 2 header rows</div>
+      </article>
+      <article class="metric">
+        <div class="label">Today's Successfully Processed Rows</div>
+        <div id="processedRowsVal" class="value">--</div>
+        <div class="sub">Completed today (validRows; includes backlog)</div>
+      </article>
+      <article class="metric">
+        <div class="label">Today's Duplicate Rows Removed</div>
+        <div id="processedDedupRowsVal" class="value">--</div>
+        <div class="sub">Removed before database merge (dedupRemoved)</div>
+      </article>
+      <article class="metric">
+        <div class="label">Successfully Ingested Rows</div>
+        <div id="completeVal" class="value">--</div>
+        <div class="sub">Complete checkpoints (validRows)</div>
+      </article>
+      <article class="metric">
+        <div class="label">Historical Ingested Data Volume</div>
+        <div id="historicalIngestedBytesVal" class="value">--</div>
+        <div id="historicalIngestedBytesSub" class="sub">All completed checkpoints since execution began</div>
+      </article>
+      <article class="metric">
+        <div class="label">Today's Real-Time Ingested Data Volume</div>
+        <div id="todayRealtimeIngestedBytesVal" class="value">--</div>
+        <div class="sub">Source file volume completed today</div>
+      </article>
+      <article class="metric">
+        <div class="label">Queue Backlog</div>
+        <div id="queueVal" class="value">--</div>
+        <div class="bar" aria-hidden="true"><span id="queueBar"></span></div>
+      </article>
+      <article class="metric">
+        <div class="label">Processing</div>
+        <div id="runningVal" class="value">--</div>
+        <div class="sub">sfcEtlFileCheckpoint running</div>
+      </article>
+      <article id="badRowsMetric" class="metric">
+        <div class="label">Bad Rows</div>
+        <div id="badRowsVal" class="value">--</div>
+        <div id="badRowsSub" class="sub">bad_rows quarantined · retry pending</div>
+      </article>
+      <article class="metric">
+        <div class="label">Active Factories</div>
+        <div id="factoryVal" class="value">--</div>
+        <div class="sub">Factories with SFC files today</div>
+      </article>
+    </section>
+
+    <section id="flowGrid" class="flow-grid" aria-label="Processing efficiency for four file types"></section>
+
+    <section class="panel chart-panel" style="margin-bottom:16px" aria-label="Daily landed file status by type for the last 30 Beijing calendar days">
+      <div class="panel-head">
+        <h2 class="panel-title">Daily Landed File Status by Type — Last 30 Beijing Calendar Days</h2>
+        <span id="dailyProcessedNote" class="panel-note">Current checkpoint status grouped by original source date</span>
+      </div>
+      <div class="daily-charts-grid">
+        <article class="daily-mini-chart">
+          <div class="daily-mini-title"><i class="swatch"></i>Process</div>
+          <div class="daily-mini-scroll">
+            <canvas id="dailyProcessedProcessCanvas" class="chart-canvas daily-mini-canvas" role="img" aria-label="Process daily processed files chart"></canvas>
+          </div>
+        </article>
+        <article class="daily-mini-chart">
+          <div class="daily-mini-title"><i class="swatch green"></i>Material</div>
+          <div class="daily-mini-scroll">
+            <canvas id="dailyProcessedMaterialCanvas" class="chart-canvas daily-mini-canvas" role="img" aria-label="Material daily processed files chart"></canvas>
+          </div>
+        </article>
+        <article class="daily-mini-chart">
+          <div class="daily-mini-title"><i class="swatch violet"></i>Order</div>
+          <div class="daily-mini-scroll">
+            <canvas id="dailyProcessedOrderCanvas" class="chart-canvas daily-mini-canvas" role="img" aria-label="Order daily processed files chart"></canvas>
+          </div>
+        </article>
+        <article class="daily-mini-chart">
+          <div class="daily-mini-title"><i class="swatch amber"></i>FA</div>
+          <div class="daily-mini-scroll">
+            <canvas id="dailyProcessedFaCanvas" class="chart-canvas daily-mini-canvas" role="img" aria-label="FA daily processed files chart"></canvas>
+          </div>
+        </article>
+      </div>
+      <div id="dailyProcessedTooltip" class="chart-tooltip" hidden></div>
+    </section>
+
+    <section class="panel chart-panel" style="margin-bottom:16px" aria-label="Factory landed file status by original source date">
+      <div class="panel-head">
+        <h2 class="panel-title">Factory Landed File Status by Original Source Date — Last 30 Beijing Calendar Days</h2>
+        <span id="factoryHistoryStatusNote" class="panel-note">Current checkpoint status grouped by original source date</span>
+      </div>
+      <div class="factory-history-controls">
+        <label class="factory-history-control" for="factoryHistoryFactory">
+          <span>Factory</span>
+          <select id="factoryHistoryFactory" aria-label="Select factory for landed file status chart"></select>
+        </label>
+        <label class="factory-history-control" for="factoryHistoryFlow">
+          <span>File Type</span>
+          <select id="factoryHistoryFlow" aria-label="Select file type for landed file status chart">
+            <option value="all">All File Types</option>
+            <option value="process">Process</option>
+            <option value="material">Material</option>
+            <option value="order">Order</option>
+            <option value="fa">FA</option>
+          </select>
+        </label>
+        <div class="factory-history-control">
+          <span>View Date / Range</span>
+          <div id="factoryHistoryDatePicker" class="factory-date-range-picker">
+            <button id="factoryHistoryDateTrigger" class="factory-date-range-trigger"
+              type="button" aria-haspopup="dialog" aria-expanded="false">Last 30 Days</button>
+            <div id="factoryHistoryDateCalendar" class="factory-date-calendar"
+              role="dialog" aria-label="Select chart date range" hidden>
+              <div class="factory-date-calendar-head">
+                <button id="factoryHistoryPrevMonth" type="button" aria-label="Previous month">‹</button>
+                <strong id="factoryHistoryCalendarMonth"></strong>
+                <button id="factoryHistoryNextMonth" type="button" aria-label="Next month">›</button>
+              </div>
+              <div id="factoryHistoryCalendarGrid" class="factory-date-calendar-grid"></div>
+            </div>
+          </div>
+        </div>
+        <label class="factory-history-control">
+          <span>Date Range</span>
+          <button id="factoryHistoryLast30Button" type="button">Last 30 Days</button>
+        </label>
+      </div>
+      <div id="factoryHistoryLegend" class="legend factory-history-legend" aria-label="Factory status chart legend"></div>
+      <div class="factory-history-chart">
+        <div class="daily-mini-scroll">
+          <canvas id="factoryHistoryCanvas" class="chart-canvas factory-history-canvas"
+            role="img" aria-label="Factory landed file status chart"></canvas>
+        </div>
+        <div id="factoryHistoryTooltip" class="chart-tooltip" hidden></div>
+      </div>
+      <p class="factory-history-note">Source: sfcEtlFileCheckpoint dailyFactoryStatus30d. Dates are original source dates in Asia/Shanghai (Beijing time), including weekends. Bars show current checkpoint status, so later completions update the original date.</p>
+    </section>
+
+    <section class="panel" style="margin-bottom:16px">
+      <div class="panel-head">
+        <h2 class="panel-title">Daily Factory Landing and Processing Status — Last 30 Days</h2>
+        <div class="panel-actions">
+          <span id="dailyFactoryStatusNote" class="panel-note">Source: sfcEtlFileCheckpoint</span>
+          <div class="date-filter">
+            <label for="dailyFactoryDate">View Date</label>
+            <input id="dailyFactoryDate" type="date" aria-label="Select factory status date" />
+            <button id="dailyFactoryTodayButton" type="button">Today</button>
+          </div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="wide-table daily-factory-table">
+          <thead>
+            <tr>
+              <th>Landing Date</th><th>Factory</th>
+              <th>Process Landed/Done/Pending</th><th>Material Landed/Done/Pending</th>
+              <th>Order Landed/Done/Pending</th><th>FA Landed/Done/Pending</th>
+              <th>Total Landed</th><th>Completed</th><th>Outstanding</th>
+              <th>Processing</th><th>Failed</th><th>Processed Rows</th><th>Last Updated</th>
+            </tr>
+          </thead>
+          <tbody id="dailyFactoryStatusBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="main-grid">
+      <article class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Files Processing in Real Time</h2>
+          <span class="panel-note">Active files, stages, and elapsed time</span>
+        </div>
+        <div class="table-wrap">
+          <table class="wide-table">
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>Type</th>
+                <th>Current Stage</th>
+                <th>Stage Status</th>
+                <th>Runtime</th>
+                <th>Rows</th>
+                <th>Rate</th>
+              </tr>
+            </thead>
+            <tbody id="runningTaskBody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Exception Alerts</h2>
+          <span class="panel-note">Generated automatically from snapshots</span>
+        </div>
+        <div id="alertList" class="alert-list"></div>
+      </article>
+    </section>
+
+    <section class="panel" style="margin-bottom:16px" aria-label="Task date and landing-window progress">
+      <div class="panel-head">
+        <h2 class="panel-title">Task Date and Landing-Window Progress</h2>
+        <span id="taskProgressNote" class="panel-note">Processed / total landed files</span>
+      </div>
+      <div class="table-wrap">
+        <table class="wide-table">
+          <thead><tr>
+            <th>Source File Date</th><th>30-Minute Landing Window</th><th>Type</th>
+            <th>Progress</th><th>Total Files</th><th>Done / Running / Failed / Pending</th>
+            <th>Read / Valid / Merged Rows</th><th>First Start / Last Completion</th>
+          </tr></thead>
+          <tbody id="taskProgressBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-bottom:16px" aria-label="Checkpoint write details">
+      <div class="panel-head">
+        <h2 class="panel-title">Real-Time Write Details</h2>
+        <span id="writeDetailNote" class="panel-note">From sfcEtlFileCheckpoint</span>
+      </div>
+      <div class="table-wrap">
+        <table class="wide-table">
+          <thead>
+            <tr>
+            <th>File</th><th>Source Date / Landing Window</th>
+              <th>Type</th>
+              <th>Status</th>
+              <th>Start / Completion</th>
+              <th>Runtime</th>
+              <th>Read / Valid / Merged Rows</th>
+              <th>Attempts</th>
+              <th>Error</th>
+            </tr>
+          </thead>
+          <tbody id="writeDetailBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-bottom:16px" aria-label="Real-time Bad Rows monitoring">
+      <div class="panel-head">
+        <h2 class="panel-title">Real-Time Bad Rows Monitoring</h2>
+        <span id="badRowsDirText" class="panel-note">bad_rows directory</span>
+      </div>
+      <div class="table-wrap">
+        <table class="wide-table">
+          <thead>
+            <tr>
+              <th>File</th>
+              <th>Type</th>
+              <th>Rows</th>
+              <th>Size</th>
+              <th>Updated</th>
+              <th>Source CSV</th>
+              <th>Root Cause</th>
+            </tr>
+          </thead>
+          <tbody id="badRowsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="charts-grid" aria-label="Real-time charts">
+      <article class="panel chart-panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Queue and Running Tasks</h2>
+          <div class="legend">
+            <span><i class="swatch amber"></i>Queue Backlog</span>
+            <span><i class="swatch"></i>Running Tasks</span>
+            <span><i class="swatch red"></i>Bad Rows</span>
+          </div>
+        </div>
+        <canvas id="queueCanvas" class="chart-canvas" role="img" aria-label="Queue and running task trend chart"></canvas>
+      </article>
+
+      <article class="panel chart-panel">
+        <div class="panel-head">
+          <h2 class="panel-title">30-Minute Write Summary</h2>
+          <div class="legend">
+            <span><i class="swatch green"></i>Valid Rows Written</span>
+            <span><i class="swatch violet"></i>Completed Files</span>
+          </div>
+        </div>
+        <canvas id="throughputCanvas" class="chart-canvas" role="img" aria-label="Write summary trend chart"></canvas>
+      </article>
+    </section>
+
+    <section class="panel" style="margin-bottom:16px">
+      <div class="panel-head">
+        <h2 class="panel-title">Today's Ingestion by Factory and File Type</h2>
+        <span class="panel-note">From dailyProduction.byFactoryType</span>
+      </div>
+      <div class="table-wrap">
+        <table class="wide-table">
+          <thead>
+            <tr>
+              <th>Factory</th>
+              <th>Process Files/Rows</th>
+              <th>Material Files/Rows</th>
+              <th>Order Files/Rows</th>
+              <th>FA Files/Rows</th>
+              <th>Total Files</th>
+              <th>Total Rows</th>
+              <th>Missing Files</th>
+            </tr>
+          </thead>
+          <tbody id="factoryTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-bottom:16px">
+      <div class="panel-head">
+        <h2 class="panel-title">Real-Time Landing and File Progress by Factory</h2>
+        <span id="realtimeFactoryNote" class="panel-note">Landing directory + checkpoint</span>
+      </div>
+      <div class="table-wrap">
+        <table class="wide-table">
+          <thead><tr>
+            <th>Factory</th><th>Files Landed Today</th><th>Registered Checkpoints</th>
+            <th>Processed</th><th>Queued</th><th>Processing</th><th>Failed</th><th>Completion Rate</th>
+            <th>Latest Landing (Beijing Time)</th><th>Latest Checkpoint Update</th>
+          </tr></thead>
+          <tbody id="realtimeFactoryBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="main-grid">
+      <article class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Stage Performance</h2>
+          <span id="stageSourceNote" class="panel-note">Last 30 minutes: rebuildSFCParser ingestion</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Stage</th>
+                <th>Samples</th>
+                <th>Average Time</th>
+                <th>Maximum Time</th>
+                <th>P95</th>
+                <th>Rows</th>
+                <th>Rows/s</th>
+                <th>Files/min</th>
+              </tr>
+            </thead>
+            <tbody id="stageTableBody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Configuration and Integration</h2>
+          <span class="panel-note">Read-only page with no runtime controls</span>
+        </div>
+        <div class="config-grid">
+          <div class="config-cell"><span>Configuration Source</span><strong id="configSourceText">--</strong></div>
+          <div class="config-cell"><span>Monitor JSON</span><strong id="monitorJsonText">--</strong></div>
+          <div class="config-cell"><span>Refresh Interval</span><strong id="refreshMsText">--</strong></div>
+          <div class="config-cell"><span>Alert Thresholds</span><strong id="thresholdText">--</strong></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="main-grid">
+      <article class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Script Configuration and Database Performance</h2>
+          <span id="runtimeConfigNote" class="panel-note">Real-time sample</span>
+        </div>
+        <div id="runtimeConfigGrid" class="config-grid"></div>
+      </article>
+      <article class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Real-Time Lock and Thread Status</h2>
+          <span id="runtimeDbNote" class="panel-note">MySQL GLOBAL STATUS</span>
+        </div>
+        <div id="runtimeDbGrid" class="config-grid"></div>
+      </article>
+    </section>
+
+    <section class="panel chart-panel" style="margin-bottom:16px">
+      <div class="panel-head">
+        <h2 class="panel-title">File End-to-End Processing Duration (30-Minute Average)</h2>
+        <span id="stageTrendNote" class="panel-note">Real-time checkpoint end-to-end duration by file type</span>
+      </div>
+      <div id="stageTrendLegend" class="legend" aria-label="File type duration chart legend"></div>
+      <canvas id="stageTrendCanvas" class="chart-canvas" role="img" aria-label="End-to-end stage performance chart"></canvas>
+    </section>
+
+  </main>
+  <div id="lineChartTooltip" class="chart-tooltip" hidden></div>
+
+  <script>
+    "use strict";
+
+    const LANGUAGE_STORAGE_KEY = "sfc-realtime-monitor-language";
+    const ZH_TRANSLATIONS = {
+      "Page title": "页面标题",
+      "Waiting for data source": "等待数据源",
+      "SFC Real-Time Ingestion Dashboard": "SFC 实时入库监控面板",
+      "SFC Realtime Parser Monitor": "SFC 实时解析监控",
+      "Read-only monitoring for Process, Material, Order, and FA SFC files, from landing, queuing, parsing, and ingestion through daily production summaries, focused on timeliness, efficiency, and exception alerts.": "对 Process、Material、Order 和 FA SFC 文件从落盘、排队、解析、入库到每日生产汇总进行只读监控，重点关注及时性、效率和异常告警。",
+      "Total Task Runtime": "任务总运行时长",
+      "Since checkpoint first started": "自检查点首次启动以来",
+      "Last Refresh": "上次刷新",
+      "Snapshot Time": "快照时间",
+      "Current 30-Minute Window": "当前 30 分钟窗口",
+      "Processing pipeline": "处理流水线",
+      "SFC Landing": "SFC 落盘",
+      "Process": "Process",
+      "Material": "Material",
+      "Order": "Order",
+      "Runtime environment": "运行环境",
+      "Active Parser Services": "活跃解析服务",
+      "Ingestion Database": "入库数据库",
+      "Landing Root": "落盘根目录",
+      "Data Endpoint": "数据端点",
+      "Real-time data status": "实时数据状态",
+      "Real-Time Data Status": "实时数据状态",
+      "Read-only checkpoint / DLQ snapshot": "只读检查点 / DLQ 快照",
+      "Overview metrics": "概览指标",
+      "Today's Files": "今日文件数",
+      "Process / Material / Order / FA": "Process / Material / Order / FA",
+      "Today's Data Rows": "今日数据行数",
+      "CSV excluding 2 header rows": "CSV 行数（不含 2 行表头）",
+      "Today's Successfully Processed Rows": "今日成功处理行数",
+      "Completed today (validRows; includes backlog)": "今日完成任务（validRows，包含历史积压）",
+      "Today's Duplicate Rows Removed": "今日去重剔除行数",
+      "Removed before database merge (dedupRemoved)": "数据库合并前剔除（dedupRemoved）",
+      "Successfully Ingested Rows": "成功入库数据行",
+      "Complete checkpoints (validRows)": "已完成检查点（validRows）",
+      "Historical Ingested Data Volume": "历史累计入库数据量",
+      "All completed checkpoints since execution began": "从历史任务开始至今的全部完成检查点",
+      "History started: {time}": "历史执行开始时间：{time}",
+      "Today's Real-Time Ingested Data Volume": "今日实时入库数据量",
+      "Source file volume completed today": "今日完成入库的源文件数据体积",
+      "Queue Backlog": "队列积压",
+      "Processing": "处理中",
+      "sfcEtlFileCheckpoint running": "sfcEtlFileCheckpoint 运行中",
+      "Bad Rows": "异常行",
+      "bad_rows quarantined · retry pending": "bad_rows 已隔离 · 等待重试",
+      "Active Factories": "活跃工厂",
+      "Factories with SFC files today": "今日有 SFC 文件的工厂",
+      "Processing efficiency for four file types": "四种文件类型的处理效率",
+      "Daily landed file status by type for the last 30 Beijing calendar days": "按类型统计的每日落盘文件状态 — 最近 30 个北京时间自然日",
+      "Daily Landed File Status by Type — Last 30 Beijing Calendar Days": "按类型统计的每日落盘文件状态 — 最近 30 个北京时间自然日",
+      "Current checkpoint status grouped by original source date": "按原始源日期分组的当前检查点状态",
+      "Factory landed file status by original source date": "按原始源日期统计的工厂落盘文件状态",
+      "Factory Landed File Status by Original Source Date — Last 30 Beijing Calendar Days": "按原始源日期统计的工厂落盘文件状态 — 最近 30 个北京时间自然日",
+      "Current checkpoint status grouped by original source date": "按原始源日期分组的当前检查点状态",
+      "Select factory for landed file status chart": "选择落盘文件状态图的工厂",
+      "All Factories": "所有工厂",
+      "File Type": "文件类型",
+      "Select file type for landed file status chart": "选择落盘文件状态图的文件类型",
+      "All File Types": "所有文件类型",
+      "Select chart date range": "选择图表日期范围",
+      "Previous month": "上个月",
+      "Next month": "下个月",
+      "Date Range": "日期范围",
+      "Last 30 Days": "最近 30 天",
+      "Backlog factories": "积压工厂",
+      "Factory status chart legend": "工厂状态图例",
+      "Factory landed file status chart": "工厂落盘文件状态图",
+      "Completed files": "已完成文件",
+      "Outstanding files (pending + running + failed)": "未完成文件（待处理 + 运行中 + 失败）",
+      "Date": "日期",
+      "Landed total": "落盘总数",
+      "Source: sfcEtlFileCheckpoint dailyFactoryStatus30d. Dates are original source dates in Asia/Shanghai (Beijing time), including weekends. Bars show current checkpoint status, so later completions update the original date.": "来源：sfcEtlFileCheckpoint dailyFactoryStatus30d。日期为 Asia/Shanghai（北京时间）的原始源日期，包含周末。柱形显示当前检查点状态，因此后续完成会更新到原始日期。",
+      "No factory checkpoint status is available for the last 30 Beijing calendar days.": "最近 30 个北京时间自然日没有工厂检查点状态数据。",
+      "{factory} · {type} · {first} ~ {last} · current status": "{factory} · {type} · {first} ~ {last} · 当前状态",
+      "{factory} {type} landed file status chart. {completed} completed and {outstanding} outstanding of {landed} landed file versions from {first} through {last}.": "{factory} {type} 落盘文件状态图。{first} 至 {last} 共 {landed} 个落盘文件版本，其中 {completed} 个已完成，{outstanding} 个未完成。",
+      "Daily Factory Landing and Processing Status — Last 30 Days": "每日工厂落盘与处理状态 — 最近 30 天",
+      "Source: sfcEtlFileCheckpoint": "来源：sfcEtlFileCheckpoint",
+      "View Date": "查看日期",
+      "View Date / Range": "查看日期 / 范围",
+      "Select factory status date": "选择工厂状态日期",
+      "Today": "今天",
+      "Real-time": "实时",
+      "Historical": "历史",
+      "Landing Date": "落盘日期",
+      "Factory": "工厂",
+      "Process Landed/Done/Pending": "Process 落盘/完成/待处理",
+      "Material Landed/Done/Pending": "Material 落盘/完成/待处理",
+      "Order Landed/Done/Pending": "Order 落盘/完成/待处理",
+      "FA Landed/Done/Pending": "FA 落盘/完成/待处理",
+      "Total Landed": "落盘总数",
+      "Completed": "已完成",
+      "Outstanding": "未完成",
+      "Failed": "失败",
+      "Processed Rows": "已处理行数",
+      "Last Updated": "最后更新",
+      "Files Processing in Real Time": "实时处理中的文件",
+      "Active files, stages, and elapsed time": "活跃文件、阶段和已用时间",
+      "File": "文件",
+      "Type": "类型",
+      "Current Stage": "当前阶段",
+      "Stage Status": "阶段状态",
+      "Runtime": "运行时长",
+      "Rows": "行数",
+      "Rate": "速率",
+      "Exception Alerts": "异常告警",
+      "Generated automatically from snapshots": "根据快照自动生成",
+      "Task date and landing-window progress": "任务日期与落盘窗口进度",
+      "Task Date and Landing-Window Progress": "任务日期与落盘窗口进度",
+      "Processed / total landed files": "已处理 / 落盘文件总数",
+      "Source File Date": "源文件日期",
+      "30-Minute Landing Window": "30 分钟落盘窗口",
+      "Progress": "进度",
+      "Total Files": "文件总数",
+      "Done / Running / Failed / Pending": "完成 / 运行 / 失败 / 待处理",
+      "Read / Valid / Merged Rows": "读取 / 有效 / 合并行数",
+      "First Start / Last Completion": "首次启动 / 最后完成",
+      "Checkpoint write details": "检查点写入详情",
+      "Real-Time Write Details": "实时写入详情",
+      "From sfcEtlFileCheckpoint": "来自 sfcEtlFileCheckpoint",
+      "Source Date / Landing Window": "源日期 / 落盘窗口",
+      "Status": "状态",
+      "Start / Completion": "开始 / 完成",
+      "Attempts": "尝试次数",
+      "Error": "错误",
+      "Real-time Bad Rows monitoring": "实时异常行监控",
+      "Real-Time Bad Rows Monitoring": "实时异常行监控",
+      "bad_rows directory": "bad_rows 目录",
+      "Size": "大小",
+      "Updated": "更新时间",
+      "Source CSV": "源 CSV",
+      "Root Cause": "根因",
+      "Real-time charts": "实时图表",
+      "Queue and Running Tasks": "队列与运行中任务",
+      "Running Tasks": "运行中任务",
+      "30-Minute Write Summary": "30 分钟写入汇总",
+      "Valid Rows Written": "写入的有效行",
+      "Completed Files": "已完成文件",
+      "Today's Ingestion by Factory and File Type": "今日按工厂和文件类型的入库情况",
+      "From dailyProduction.byFactoryType": "来自 dailyProduction.byFactoryType",
+      "Process Files/Rows": "Process 文件/行",
+      "Material Files/Rows": "Material 文件/行",
+      "Order Files/Rows": "Order 文件/行",
+      "FA Files/Rows": "FA 文件/行",
+      "Total Rows": "总行数",
+      "Missing Files": "缺失文件",
+      "Real-Time Landing and File Progress by Factory": "按工厂统计的实时落盘与文件进度",
+      "Landing directory + checkpoint": "落盘目录 + 检查点",
+      "Files Landed Today": "今日落盘文件",
+      "Registered Checkpoints": "已登记检查点",
+      "Processed": "已处理",
+      "Queued": "已排队",
+      "Completion Rate": "完成率",
+      "Latest Landing (Beijing Time)": "最近落盘（北京时间）",
+      "Latest Checkpoint Update": "最近检查点更新",
+      "Stage Performance": "阶段性能",
+      "Last 30 minutes: rebuildSFCParser ingestion": "最近 30 分钟：rebuildSFCParser 实时吸入效率",
+      "Last 30 minutes: {source}": "最近 30 分钟：{source}",
+      "Stage": "阶段",
+      "Samples": "样本数",
+      "Average Time": "平均耗时",
+      "Maximum Time": "最大耗时",
+      "Rows": "吸入行数",
+      "Rows/s": "行/秒",
+      "Files/min": "文件/分钟",
+      "end_to_end_ingest": "端到端吸入",
+      "Configuration and Integration": "配置与集成",
+      "Read-only page with no runtime controls": "只读页面，无运行控制",
+      "Configuration Source": "配置来源",
+      "Monitor JSON": "监控 JSON",
+      "Refresh Interval": "刷新间隔",
+      "Alert Thresholds": "告警阈值",
+      "Script Configuration and Database Performance": "脚本配置与数据库性能",
+      "Real-time sample": "实时样本",
+      "Real-Time Lock and Thread Status": "实时锁与线程状态",
+      "End-to-End Stage Performance (Every 30 Minutes)": "端到端阶段性能（每 30 分钟）",
+      "File End-to-End Processing Duration (30-Minute Average)": "单文件端到端处理耗时（每 30 分钟平均值）",
+      "Average time for parsing, cleaning, stream, flush, and other stages": "解析、清洗、流处理、刷新及其他阶段的平均耗时",
+      "Real-time checkpoint end-to-end duration by file type": "按文件类型统计的实时检查点端到端耗时",
+      "Real-time source: {source} · refreshed every {seconds}s": "实时来源：{source} · 每 {seconds} 秒刷新",
+      "Switch dashboard language to Chinese": "将面板语言切换为中文",
+      "Switch dashboard language to English": "将面板语言切换为英文",
+      "Chinese": "中文",
+      "English": "English",
+      "files": "文件",
+      "files/day": "文件/天",
+      "Queue and running task trend chart": "队列与运行中任务趋势图",
+      "Write summary trend chart": "写入汇总趋势图",
+      "Process daily processed files chart": "Process 每日已处理文件图",
+      "Material daily processed files chart": "Material 每日已处理文件图",
+      "Order daily processed files chart": "Order 每日已处理文件图",
+      "FA daily processed files chart": "FA 每日已处理文件图",
+      "End-to-end stage performance chart": "端到端阶段性能图",
+      "seconds": "秒",
+      "Running": "运行中",
+      "Not detected": "未检测到",
+      "Not configured": "未配置",
+      "Not connected": "未连接",
+      "Enabled (limit {limit})": "已启用（上限 {limit}）",
+      "Disabled": "已禁用",
+      "OK": "正常",
+      "WARN": "警告",
+      "BAD": "异常",
+      "Unknown": "未知",
+      "Unknown date": "未知日期",
+      "Unknown factory": "未知工厂",
+      "DB Confirmed": "数据库已确认",
+      "Pending Retry": "等待重试",
+      "Quarantined": "已隔离",
+      "Registered Files": "已登记文件",
+      "Processed Files": "已处理文件",
+      "Processed files": "已处理文件",
+      "Queued Files": "已排队文件",
+      "Failed Files": "失败文件",
+      "Active Ingestion Services": "活跃入库服务",
+      "Resume / Retry Attempts": "恢复 / 重试次数",
+      "Resumed Files": "已恢复文件",
+      "Possibly Interrupted Files": "可能中断的文件",
+      "Latest Resume Time": "最近恢复时间",
+      "Current Bad Rows": "当前异常行",
+      "Target table {table}": "目标表 {table}",
+      "Processed today {count}": "今日已处理 {count}",
+      "Today's files": "今日文件数",
+      "Today's rows": "今日行数",
+      "Today's landed files processed": "今日落盘文件已处理",
+      "Queued files": "已排队文件",
+      "Average stage time": "平均阶段耗时",
+      "Latest file": "最近文件",
+      "Monitor Refresh": "监控刷新",
+      "Landing Scan Cache": "落盘扫描缓存",
+      "Efficiency Metrics Cache": "效率指标缓存",
+      "Automatic Recovery": "自动恢复",
+      "Queue Alert Threshold": "队列告警阈值",
+      "Bad Rows Directory": "异常行目录",
+      "Running Threads": "运行中线程",
+      "Connected Threads": "已连接线程",
+      "Active Transactions": "活跃事务",
+      "Transactions Waiting for Locks": "等待锁的事务",
+      "Cumulative Row Lock Waits": "累计行锁等待次数",
+      "Cumulative Lock Wait Time": "累计锁等待时间",
+      "Current MySQL Sample": "当前 MySQL 样本",
+      "Database performance data unavailable": "数据库性能数据不可用",
+      "Real-time data connected": "实时数据已连接",
+      "Waiting for real-time data": "等待实时数据",
+      "Running PID {pid}": "运行中 PID {pid}",
+      "Snapshot {time}": "快照 {time}",
+      "Snapshot {time} · All metrics are read-only and do not trigger ingestion": "快照 {time} · 所有指标均为只读，不会触发入库",
+      "Checkpoint data is temporarily unavailable": "检查点数据暂时不可用",
+      "{confirmed} confirmed files · {invalid} invalid rows · Source: checkpoint": "{confirmed} 个已确认文件 · {invalid} 个无效行 · 来源：检查点",
+      "{quarantined} quarantined files · {retry} retry files · {rows} rows pending retry": "{quarantined} 个隔离文件 · {retry} 个重试文件 · {rows} 行等待重试",
+      "No files are currently running. Waiting for the next sfcEtlFileCheckpoint snapshot.": "当前没有正在运行的文件。等待下一个 sfcEtlFileCheckpoint 快照。",
+      "Last updated {time}": "最后更新 {time}",
+      "The bad_rows directory is temporarily unavailable. Waiting for a realtime-watch snapshot.": "bad_rows 目录暂时不可用。等待 realtime-watch 快照。",
+      "No bad_rows or retry_rows files. DLQ status is normal.": "没有 bad_rows 或 retry_rows 文件。DLQ 状态正常。",
+      "Latest {count} records · sfcEtlFileCheckpoint": "最近 {count} 条记录 · sfcEtlFileCheckpoint",
+      "Checkpoint table unavailable": "检查点表不可用",
+      "No checkpoint write records.": "没有检查点写入记录。",
+      "Completed {done} / {total} files ({percent}%)": "已完成 {done} / {total} 个文件（{percent}%）",
+      "No checkpoint task file records.": "没有检查点任务文件记录。",
+      "No factory-level data today. Waiting for dailyProduction.byFactoryType.": "今日没有工厂级数据。等待 dailyProduction.byFactoryType。",
+      "Landing scan found {count} factories; checkpoints represent files added to the task queue": "落盘扫描发现 {count} 个工厂；检查点表示已加入任务队列的文件",
+      "No factory landing or checkpoint files today.": "今日没有工厂落盘或检查点文件。",
+      "Source: sfcEtlFileCheckpoint · {date} · {mode} · {count} factories": "来源：sfcEtlFileCheckpoint · {date} · {mode} · {count} 个工厂",
+      "No checkpoint factory status records for the last 30 days.": "最近 30 天没有检查点工厂状态记录。",
+      "No checkpoint factory status records for {date}.": "{date} 没有检查点工厂状态记录。",
+      "{count} seconds": "{count} 秒",
+      "No stage performance samples in the last 30 minutes.": "最近 30 分钟没有阶段性能样本。",
+      "Original source date · current checkpoint status · {first} ~ {last}": "原始源日期 · 当前检查点状态 · {first} ~ {last}",
+      "Real-Time Data Source Unavailable": "实时数据源不可用",
+      "Could not read /api/status or the monitor JSON in this directory.": "无法读取 /api/status 或此目录中的监控 JSON。",
+      "Snapshot May Be Stale": "快照可能已过期",
+      "The latest snapshot is {age} seconds old, exceeding the {limit}-second limit.": "最新快照已有 {age} 秒，超过 {limit} 秒限制。",
+      "Real-Time Daemon Is Not Running": "实时守护进程未运行",
+      "RealtimeOpsWatcher detected no daemon PID; the real-time landing queue may not be advancing.": "RealtimeOpsWatcher 未检测到守护进程 PID；实时落盘队列可能未推进。",
+      "Database Status Unavailable": "数据库状态不可用",
+      "Could not read package_Loginfo or package_LoginfoStageMetrics.": "无法读取 package_Loginfo 或 package_LoginfoStageMetrics。",
+      "Queue Backlog Exceeds Threshold": "队列积压超过阈值",
+      "The current backlog is {count} tasks; the threshold is {limit}.": "当前积压 {count} 个任务；阈值为 {limit}。",
+      "File Runtime Is High": "文件运行时间过长",
+      "{file} has been in the {stage} stage for {duration}.": "{file} 在 {stage} 阶段已运行 {duration}。",
+      "Missing Files in Today's Production": "今日生产数据存在缺失文件",
+      "dailyProduction could not locate {count} files in the landing directory.": "dailyProduction 在落盘目录中找不到 {count} 个文件。",
+      "Bad Rows Retry Backlog": "异常行重试积压",
+      "retry_rows contains {rows} rows across {files} files.": "retry_rows 中有 {files} 个文件，共 {rows} 行。",
+      "Quarantined Bad Rows Files": "已隔离异常行文件",
+      "bad_rows contains {rows} rows across {files} quarantined files.": "bad_rows 中有 {files} 个隔离文件，共 {rows} 行。",
+      "Bad Rows Directory Unavailable": "异常行目录不可用",
+      "{flow} Has Failures": "{flow} 存在失败",
+      "DB failedStage={db}, session fail={session}. Check the logs and DLQ.": "数据库 failedStage={db}，会话失败={session}。请检查日志和 DLQ。",
+      "No Exceptions": "无异常",
+      "The real-time daemon, queue, and database status have not triggered any alert thresholds.": "实时守护进程、队列和数据库状态均未触发告警阈值。"
+    };
+
+    let currentLanguage = (() => {
+      try {
+        return localStorage.getItem(LANGUAGE_STORAGE_KEY) === "zh" ? "zh" : "en";
+      } catch (_) {
+        return "en";
+      }
+    })();
+
+    const originalTextNodes = new Map();
+    const originalAriaLabels = new Map();
+
+    function t(key, vars = {}) {
+      const template = currentLanguage === "zh" ? (ZH_TRANSLATIONS[key] || key) : key;
+      return String(template).replace(/\{(\w+)\}/g, (_, name) =>
+        Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : `{${name}}`
+      );
+    }
+
+    function applyStaticTranslations() {
+      document.documentElement.lang = currentLanguage === "zh" ? "zh-CN" : "en";
+      document.title = "SFC Realtime Parser Monitor";
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        if (node.parentElement?.closest("script, style")) continue;
+        const trimmed = node.nodeValue.trim();
+        if (!trimmed) continue;
+        if (!originalTextNodes.has(node)) originalTextNodes.set(node, trimmed);
+        const original = originalTextNodes.get(node);
+        if (!Object.prototype.hasOwnProperty.call(ZH_TRANSLATIONS, original)) continue;
+        node.nodeValue = node.nodeValue.replace(trimmed, currentLanguage === "zh" ? ZH_TRANSLATIONS[original] : original);
+      }
+      document.querySelectorAll("[aria-label]").forEach((element) => {
+        if (!originalAriaLabels.has(element)) originalAriaLabels.set(element, element.getAttribute("aria-label"));
+        const original = originalAriaLabels.get(element);
+        element.setAttribute("aria-label", currentLanguage === "zh" ? (ZH_TRANSLATIONS[original] || original) : original);
+      });
+      const button = document.getElementById("languageToggle");
+      button.textContent = currentLanguage === "zh" ? t("English") : t("Chinese");
+      button.setAttribute("aria-label", currentLanguage === "zh"
+        ? t("Switch dashboard language to English")
+        : t("Switch dashboard language to Chinese"));
+      button.setAttribute("title", button.getAttribute("aria-label"));
+    }
+
+    /*
+      =====================================================================
+      REAL DATA HOOK
+      ---------------------------------------------------------------------
+      Recommended production setup:
+      1) Start rebuildSFCParser real-time monitoring:
+         python sfcPerformanceMonitor.py realtime-watch
+      2) Expose the JSON produced by RealtimeOpsWatcher to this page:
+         - Preferred: configure the web service to map /tmp/sfc_fxhc_realtime_monitor.json to /api/status
+         - Alternatively: place JSON with the same structure beside this HTML file as sfc_realtime_monitor.json
+
+      External database configuration dependency:
+      /home/tesla_pde/TeslaWebGit/TeslaWeb
+      GeneralFunc.TeslaWebConfig.getDgxA100MysqlConfig()
+
+      Bad Rows monitoring:
+      - The default directory is /tmp/sfc_etl/bad_rows (override with the SFC_RT_BAD_ROWS_DIR environment variable)
+      - The realtime-watch snapshot's badRows field contains quarantined/retry file statistics and the recentFiles list
+
+      To display the DB IP, add databaseHost/databasePort to the backend /api/status response,
+      or set DASHBOARD_CONFIG.databaseHost directly.
+      =====================================================================
+    */
+    const DASHBOARD_CONFIG = {
+      refreshMs: 5000,
+      staleWarnSec: 120,
+      longRunningWarnSec: 900,
+      queueWarnThreshold: 10,
+      monitorHost: "10.22.24.122",
+      monitorPort: "8080",
+      monitorPage: "sfc-realtime-monitor.html",
+      databaseHost: "10.22.24.122",
+      databasePort: "3306",
+      databaseName: "TeslaDatabase",
+      configSource: "/home/tesla_product/TeslaWeb/TeslaWeb:getLogSFCParserMysqlConfig",
+      monitorJsonPath: "/tmp/sfc_monitor_site/sfc_realtime_monitor.json",
+      endpoints: [
+        "sfc_realtime_monitor.json",
+        "sfc_fxhc_realtime_monitor.json",
+        "/api/status",
+        "/api/sfc/realtime/status",
+        "/tmp/sfc_fxhc_realtime_monitor.json"
+      ]
+    };
+
+    const FLOW_DEFS = [
+      { key: "process", label: "Process", displayType: "Process", table: "ProcessSFC", color: "#38d8ff" },
+      { key: "material", label: "Material", displayType: "Material", table: "Material*", color: "#57e389" },
+      { key: "order", label: "Order", displayType: "Order", table: "OrderSFC", color: "#b69cff" },
+      { key: "fa", label: "FA", displayType: "Fa", table: "ProcessFA", color: "#ffc857" }
+    ];
+
+    const els = {
+      sourceDot: document.getElementById("sourceDot"),
+      sourceText: document.getElementById("sourceText"),
+      lastRefreshText: document.getElementById("lastRefreshText"),
+      snapshotText: document.getElementById("snapshotText"),
+      windowText: document.getElementById("windowText"),
+      daemonText: document.getElementById("daemonText"),
+      dbText: document.getElementById("dbText"),
+      rootText: document.getElementById("rootText"),
+      endpointText: document.getElementById("endpointText"),
+      todayFilesVal: document.getElementById("todayFilesVal"),
+      todayRowsVal: document.getElementById("todayRowsVal"),
+      processedRowsVal: document.getElementById("processedRowsVal"),
+      processedDedupRowsVal: document.getElementById("processedDedupRowsVal"),
+      historicalIngestedBytesVal: document.getElementById("historicalIngestedBytesVal"),
+      historicalIngestedBytesSub: document.getElementById("historicalIngestedBytesSub"),
+      todayRealtimeIngestedBytesVal: document.getElementById("todayRealtimeIngestedBytesVal"),
+      queueVal: document.getElementById("queueVal"),
+      queueBar: document.getElementById("queueBar"),
+      runningVal: document.getElementById("runningVal"),
+      completeVal: document.getElementById("completeVal"),
+      badRowsMetric: document.getElementById("badRowsMetric"),
+      badRowsVal: document.getElementById("badRowsVal"),
+      badRowsSub: document.getElementById("badRowsSub"),
+      factoryVal: document.getElementById("factoryVal"),
+      flowGrid: document.getElementById("flowGrid"),
+      runningTaskBody: document.getElementById("runningTaskBody"),
+      badRowsTableBody: document.getElementById("badRowsTableBody"),
+      badRowsDirText: document.getElementById("badRowsDirText"),
+      alertList: document.getElementById("alertList"),
+      queueCanvas: document.getElementById("queueCanvas"),
+      throughputCanvas: document.getElementById("throughputCanvas"),
+      dailyProcessedProcessCanvas: document.getElementById("dailyProcessedProcessCanvas"),
+      dailyProcessedMaterialCanvas: document.getElementById("dailyProcessedMaterialCanvas"),
+      dailyProcessedOrderCanvas: document.getElementById("dailyProcessedOrderCanvas"),
+      dailyProcessedFaCanvas: document.getElementById("dailyProcessedFaCanvas"),
+      dailyProcessedNote: document.getElementById("dailyProcessedNote"),
+      dailyProcessedTooltip: document.getElementById("dailyProcessedTooltip"),
+      factoryHistoryFactory: document.getElementById("factoryHistoryFactory"),
+      factoryHistoryFlow: document.getElementById("factoryHistoryFlow"),
+      factoryHistoryDatePicker: document.getElementById("factoryHistoryDatePicker"),
+      factoryHistoryDateTrigger: document.getElementById("factoryHistoryDateTrigger"),
+      factoryHistoryDateCalendar: document.getElementById("factoryHistoryDateCalendar"),
+      factoryHistoryPrevMonth: document.getElementById("factoryHistoryPrevMonth"),
+      factoryHistoryNextMonth: document.getElementById("factoryHistoryNextMonth"),
+      factoryHistoryCalendarMonth: document.getElementById("factoryHistoryCalendarMonth"),
+      factoryHistoryCalendarGrid: document.getElementById("factoryHistoryCalendarGrid"),
+      factoryHistoryLast30Button: document.getElementById("factoryHistoryLast30Button"),
+      factoryHistoryLegend: document.getElementById("factoryHistoryLegend"),
+      factoryHistoryCanvas: document.getElementById("factoryHistoryCanvas"),
+      factoryHistoryTooltip: document.getElementById("factoryHistoryTooltip"),
+      factoryHistoryStatusNote: document.getElementById("factoryHistoryStatusNote"),
+      factoryTableBody: document.getElementById("factoryTableBody"),
+      realtimeFactoryNote: document.getElementById("realtimeFactoryNote"),
+      realtimeFactoryBody: document.getElementById("realtimeFactoryBody"),
+      stageSourceNote: document.getElementById("stageSourceNote"),
+      stageTableBody: document.getElementById("stageTableBody"),
+      runtimeConfigNote: document.getElementById("runtimeConfigNote"),
+      runtimeConfigGrid: document.getElementById("runtimeConfigGrid"),
+      runtimeDbNote: document.getElementById("runtimeDbNote"),
+      runtimeDbGrid: document.getElementById("runtimeDbGrid"),
+      stageTrendCanvas: document.getElementById("stageTrendCanvas"),
+      stageTrendNote: document.getElementById("stageTrendNote"),
+      stageTrendLegend: document.getElementById("stageTrendLegend"),
+      lineChartTooltip: document.getElementById("lineChartTooltip"),
+      dailyFactoryStatusNote: document.getElementById("dailyFactoryStatusNote"),
+      dailyFactoryStatusBody: document.getElementById("dailyFactoryStatusBody"),
+      dailyFactoryDate: document.getElementById("dailyFactoryDate"),
+      dailyFactoryTodayButton: document.getElementById("dailyFactoryTodayButton"),
+      configSourceText: document.getElementById("configSourceText"),
+      monitorJsonText: document.getElementById("monitorJsonText"),
+      refreshMsText: document.getElementById("refreshMsText"),
+      thresholdText: document.getElementById("thresholdText"),
+      liveStateNote: document.getElementById("liveStateNote"),
+      liveStateGrid: document.getElementById("liveStateGrid"),
+      runtimeVal: document.getElementById("runtimeVal"),
+      runtimeSub: document.getElementById("runtimeSub"),
+      taskProgressNote: document.getElementById("taskProgressNote"),
+      taskProgressBody: document.getElementById("taskProgressBody"),
+      writeDetailNote: document.getElementById("writeDetailNote"),
+      writeDetailBody: document.getElementById("writeDetailBody")
+    };
+
+    const app = {
+      status: null,
+      activeEndpoint: "",
+      history: [],
+      dailyFactoryDate: "",
+      factoryHistoryFactory: "",
+      factoryHistoryFlow: "all",
+      factoryHistoryDateStart: "",
+      factoryHistoryDateEnd: "",
+      factoryHistoryDateAnchor: "",
+      factoryHistoryDateHover: "",
+      factoryHistoryCalendarMonth: "",
+      factoryHistoryCalendarMin: "",
+      factoryHistoryCalendarMax: "",
+      factoryHistoryDateSelecting: false,
+      timer: null,
+      lastError: ""
+    };
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function num(value, fallback = 0) {
+      const n = Number(value);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function fmtNumber(value) {
+      if (value === null || value === undefined || value === "") return "--";
+      return num(value).toLocaleString(currentLanguage === "zh" ? "zh-CN" : "en-US", { maximumFractionDigits: 0 });
+    }
+
+    function fmtRows(value) {
+      // Always show exact row counts (no ten-thousand/hundred-million abbreviation).
+      return fmtNumber(num(value));
+    }
+
+    function fmtRate(value) {
+      if (value === null || value === undefined || value === "") return "--";
+      return num(value).toLocaleString(
+        currentLanguage === "zh" ? "zh-CN" : "en-US",
+        { minimumFractionDigits: 0, maximumFractionDigits: 2 }
+      );
+    }
+
+    function fmtBytes(value) {
+      const n = num(value);
+      if (!n) return "0 MB";
+      if (n >= 1024 * 1024 * 1024) return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`;
+      return `${(n / 1024 / 1024).toFixed(2)} MB`;
+    }
+
+    function fmtMs(value) {
+      const ms = num(value);
+      if (!ms) return "--";
+      if (ms >= 60000) return `${(ms / 60000).toFixed(1)} ${currentLanguage === "zh" ? "分钟" : "min"}`;
+      if (ms >= 1000) return `${(ms / 1000).toFixed(1)} ${currentLanguage === "zh" ? "秒" : "s"}`;
+      return `${Math.round(ms)} ${currentLanguage === "zh" ? "毫秒" : "ms"}`;
+    }
+
+    function fmtDurationSec(value) {
+      const sec = Math.max(0, Math.floor(num(value)));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      if (h > 0) return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function two(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function beijingParts(ts) {
+      const d = new Date(ts);
+      if (!Number.isFinite(d.getTime())) return null;
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Shanghai",
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+        hourCycle: "h23"
+      }).formatToParts(d);
+      return Object.fromEntries(
+        parts.filter((part) => part.type !== "literal")
+          .map((part) => [part.type, part.value])
+      );
+    }
+
+    function fmtClock(ts) {
+      const p = beijingParts(ts);
+      return p ? `${p.hour}:${p.minute}:${p.second}` : "--";
+    }
+
+    function fmtDateTime(ts) {
+      const p = beijingParts(ts);
+      return p ? `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}` : "--";
+    }
+
+    function fmtDate(ts) {
+      const p = beijingParts(ts);
+      return p ? `${p.year}-${p.month}-${p.day}` : "--";
+    }
+
+    function currentWindowLabel(now) {
+      const p = beijingParts(now);
+      if (!p) return "--";
+      const startMinute = Number(p.minute) < 30 ? "00" : "30";
+      const endHour = (Number(p.hour) + (startMinute === "30" ? 1 : 0)) % 24;
+      const endMinute = startMinute === "30" ? "00" : "30";
+      return `${p.hour}:${startMinute}-${two(endHour)}:${endMinute}`;
+    }
+
+    function lower(value) {
+      return String(value || "").trim().toLowerCase();
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function getCaseInsensitive(obj, key) {
+      if (!obj || typeof obj !== "object") return undefined;
+      if (Object.prototype.hasOwnProperty.call(obj, key)) return obj[key];
+      const found = Object.keys(obj).find((k) => lower(k) === lower(key));
+      return found ? obj[found] : undefined;
+    }
+
+    async function fetchJson(endpoint) {
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), Math.min(3500, DASHBOARD_CONFIG.refreshMs - 500));
+      try {
+        const res = await fetch(endpoint, {
+          cache: "no-store",
+          headers: { "Accept": "application/json" },
+          signal: controller.signal
+        });
+        if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+        return await res.json();
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    }
+
+    async function loadStatus() {
+      const errors = [];
+      for (const endpoint of DASHBOARD_CONFIG.endpoints) {
+        try {
+          const raw = await fetchJson(endpoint);
+          app.activeEndpoint = endpoint;
+          app.lastError = "";
+          return normalizeSnapshot(raw);
+        } catch (err) {
+          errors.push(`${endpoint}: ${err.message || err}`);
+        }
+      }
+      app.activeEndpoint = "";
+      app.lastError = errors.join(" | ");
+      throw new Error(app.lastError);
+    }
+
+    function buildLiveIngestionEfficiency(checkpoint, snapshotTime) {
+      const intervals = Array.isArray(checkpoint.writeIntervals)
+        ? checkpoint.writeIntervals
+        : [];
+      if (!intervals.length) return [];
+      const parsed = intervals.map((row) => ({
+        row,
+        bucketMs: Date.parse(row.bucketStart)
+      })).filter((item) => Number.isFinite(item.bucketMs));
+      if (!parsed.length) return [];
+      const latestBucketMs = Math.max(...parsed.map((item) => item.bucketMs));
+      const nowMs = Number.isFinite(Date.parse(snapshotTime))
+        ? Date.parse(snapshotTime)
+        : Date.now();
+      if (nowMs - latestBucketMs > 30 * 60 * 1000) return [];
+      const elapsedSec = Math.max(
+        1,
+        Math.min(1800, (nowMs - latestBucketMs) / 1000)
+      );
+      const durationsByFlow = {};
+      (checkpoint.recentWrites || []).forEach((item) => {
+        if (lower(item.status) !== "complete") return;
+        const startedMs = Date.parse(item.startedAt);
+        const finishedMs = Date.parse(item.finishedAt);
+        if (!Number.isFinite(startedMs) || !Number.isFinite(finishedMs)) return;
+        if (finishedMs < latestBucketMs || finishedMs > nowMs) return;
+        const flowType = lower(item.flowType || "unknown");
+        if (!durationsByFlow[flowType]) durationsByFlow[flowType] = [];
+        durationsByFlow[flowType].push(Math.max(0, finishedMs - startedMs));
+      });
+      return parsed
+        .filter((item) => item.bucketMs === latestBucketMs)
+        .map(({ row }) => {
+          const validRows = num(row.validRows ?? row.rowsRead);
+          const files = num(row.files);
+          const durations = (durationsByFlow[lower(row.flowType)] || [])
+            .sort((a, b) => a - b);
+          const durationSum = durations.reduce((sum, value) => sum + value, 0);
+          return {
+            flowType: row.flowType || "unknown",
+            phaseName: "end_to_end_ingest",
+            sampleCount: files,
+            avgMs: durations.length ? durationSum / durations.length : null,
+            maxMs: durations.length ? durations[durations.length - 1] : null,
+            p95Ms: durations.length
+              ? durations[Math.max(0, Math.ceil(durations.length * 0.95) - 1)]
+              : null,
+            validRows,
+            rowsCount: num(row.rowsRead),
+            rowsPerSec: validRows / elapsedSec,
+            filesPerMin: files * 60 / elapsedSec,
+            source: "rebuildSFCParser checkpoint live bucket"
+          };
+        });
+    }
+
+    function normalizeSnapshot(raw) {
+      const timestampRaw = raw.timestamp || raw.now || raw.generatedAt || new Date().toISOString();
+      const timestamp = Date.parse(timestampRaw);
+      const dbOverview = raw.dbOverview || raw.db || {};
+      const daily = raw.dailyProduction || raw.daily || {};
+      const mode = raw.ingestMode || {};
+      const queue = raw.queue || {};
+      const statsRoot = raw.stats || {};
+      const statsByFlow = statsRoot.stats || statsRoot.byFlow || statsRoot;
+      const landingToday = raw.landingToday || {};
+      const landingByFlow = landingToday.byFlow || {};
+      const landingByFlowRows = landingToday.byFlowRows || {};
+      const queueDepth = queue.queueDepth || mode.queueDepth || {};
+      const stateCounts = raw.stateCounts || {};
+      const checkpointRaw = raw.checkpoint || {};
+      const dbPhaseStats = dbOverview.phaseStats || raw.phaseStats || [];
+      const phaseStats = dbPhaseStats.length
+        ? dbPhaseStats
+        : (
+          (checkpointRaw.ingestionEfficiency || []).length
+            ? checkpointRaw.ingestionEfficiency
+            : buildLiveIngestionEfficiency(checkpointRaw, timestampRaw)
+        );
+      const runningTasks = dbOverview.runningTasks || raw.runningTasks || [];
+      const todayByFlowRows = dbOverview.todayByFlowType || [];
+      const byFlowRows = (Array.isArray(todayByFlowRows) && todayByFlowRows.length > 0)
+        ? todayByFlowRows
+        : (dbOverview.byFlowType || raw.byFlowType || []);
+      const todayRowsByFlow = dbOverview.todayRowsByFlow || [];
+      const dbByFlow = {};
+      byFlowRows.forEach((row) => {
+        dbByFlow[lower(row.flowType || row.logType || row.type || "unknown")] = row;
+      });
+      const rowsByFlow = {};
+      todayRowsByFlow.forEach((row) => {
+        rowsByFlow[lower(row.flowType || row.logType || row.type || "unknown")] = num(row.rowsCount);
+      });
+      const checkpoint = normalizeCheckpoint(checkpointRaw);
+      const checkpointByFlow = checkpoint.taskProgress.byFlow || {};
+      const checkpointTodayByFlow = {};
+      checkpoint.todayCompletedByFlow.forEach((row) => {
+        checkpointTodayByFlow[lower(row.flowType || "unknown")] = row;
+      });
+      const runtimePerformance = raw.runtimePerformance || {};
+      const runtimeConfig = raw.runtimeConfig || {};
+      const dailyProcessedByFlow30d = checkpoint.dailyFactoryStatus30d.length
+        ? buildDailyFlowStatusRows(checkpoint.dailyFactoryStatus30d)
+        : (Array.isArray(checkpoint.dailyProcessedByFlow30d)
+          ? checkpoint.dailyProcessedByFlow30d
+          : (
+          Array.isArray(dbOverview.dailyProcessedByFlow30d)
+            ? dbOverview.dailyProcessedByFlow30d
+            : []
+          ));
+      const dailyProcessedTrend30d = buildDailyProcessedTrend30d(
+        dailyProcessedByFlow30d,
+        Number.isFinite(timestamp) ? timestamp : Date.now(),
+      );
+
+      const flowSummaries = FLOW_DEFS.map((flow) => {
+        const typeAgg = getTypeAgg(daily.byType, flow.displayType);
+        const db = dbByFlow[flow.key] || {};
+        const stats = getCaseInsensitive(statsByFlow, flow.key) || {};
+        const checkpointFlow = getCaseInsensitive(checkpointByFlow, flow.key) || {};
+        const phaseRows = phaseStats.filter((row) => lower(row.flowType) === flow.key);
+        const runningRow = runningTasks.find((row) => lower(row.flowType) === flow.key) || {};
+        const avgMs = weightedAvg(phaseRows.map((row) => [num(row.avgMs), num(row.n || row.sampleCount || 1)]));
+        const dbComplete = num(db.completeCount);
+        const dbPending = num(db.pendingCount);
+        const dbProcessing = num(db.processingCount);
+        const dbFailed = num(db.failedStageCount);
+        const queueCountFromMode = num(getCaseInsensitive(queueDepth, flow.key));
+        const ok = num(stats.ok ?? stats.success ?? stats.complete ?? stats.completed);
+        const fail = num(stats.fail ?? stats.failed);
+        const realtimeFiles = dbComplete + dbPending + dbProcessing;
+        const landingFiles = num(getCaseInsensitive(landingByFlow, flow.key));
+        const landingRows = num(getCaseInsensitive(landingByFlowRows, flow.key));
+        return {
+          ...flow,
+          files: landingFiles || num(typeAgg.files) || realtimeFiles,
+          rows: landingRows || num(typeAgg.rows) || num(rowsByFlow[flow.key]),
+          bytes: num(typeAgg.bytes),
+          // Files landed today and completed according to the checkpoint table.
+          todayProcessedFiles: num(
+            (checkpointTodayByFlow[flow.key] || {}).processedFiles,
+          ),
+          stateCompleted: num(getCaseInsensitive(stateCounts, flow.key)),
+          queue: queueCountFromMode || (dbPending + dbProcessing),
+          dbComplete,
+          dbPending,
+          dbProcessing,
+          dbFailed,
+          checkpointComplete: num(checkpointFlow.completeFiles),
+          checkpointPending: num(checkpointFlow.pendingFiles),
+          checkpointRunning: num(checkpointFlow.runningFiles),
+          checkpointFailed: num(checkpointFlow.failedFiles),
+          sessionOk: ok,
+          sessionFail: fail,
+          lastFile: stats.lastFile || stats.file || runningRow.fileName || "-",
+          avgMs,
+          phaseRows
+        };
+      });
+
+      const totalComplete = flowSummaries.reduce((sum, row) => sum + row.dbComplete, 0);
+      const totalPending = flowSummaries.reduce((sum, row) => sum + row.dbPending, 0);
+      const totalProcessing = flowSummaries.reduce((sum, row) => sum + row.dbProcessing, 0);
+      const totalDailyFiles = num(landingToday.totalFiles) || num(dbOverview.todayFiles) || num(daily.totalFiles) || (totalComplete + totalPending + totalProcessing);
+      const totalDailyRows = num(landingToday.totalRows)
+        || num(dbOverview.todayRows)
+        || num(daily.totalRows)
+        || flowSummaries.reduce((sum, row) => sum + num(row.rows), 0);
+      // Operational throughput for tasks completed today, including backlog.
+      const processedRowsTotal = num(checkpoint.todayProcessingSummary.validRows);
+      // Duplicate rows removed before the database merge for today's completions.
+      const processedDedupRowsTotal = num(
+        checkpoint.todayProcessingSummary.dedupRemoved
+      );
+      const badRows = normalizeBadRows(raw.badRows || raw.bad_rows || {});
+      const totalFailed = flowSummaries.reduce((sum, row) => sum + row.dbFailed + row.sessionFail, 0);
+      const queueTotal = num(
+        mode.queueTotal ?? queue.queueTotal,
+        flowSummaries.reduce((sum, row) => sum + row.queue, 0),
+      );
+      const runningCount = runningTasks.length || totalProcessing;
+      const factories = buildFactoryRows(daily);
+      const activeFactoryCount = num(dbOverview.activeFactoryCount) || factories.length || num(daily.factoryCount);
+      const dbHost = raw.databaseHost || raw.dbHost || raw.mysqlHost || (raw.mysqlConfig && raw.mysqlConfig.ip) || DASHBOARD_CONFIG.databaseHost;
+      const dbPort = raw.databasePort || raw.dbPort || (raw.mysqlConfig && raw.mysqlConfig.port) || DASHBOARD_CONFIG.databasePort;
+      const database = raw.database || raw.databaseName || DASHBOARD_CONFIG.databaseName;
+
+      return {
+        raw,
+        timestamp,
+        timestampRaw,
+        database,
+        dbHost,
+        dbPort,
+        root: raw.root || raw.hdzipRoot || "/mnt/HDZipPackage",
+        monitorWebUrl: raw.monitorWebUrl || (
+          `http://${DASHBOARD_CONFIG.monitorHost}:${DASHBOARD_CONFIG.monitorPort}/${DASHBOARD_CONFIG.monitorPage}`
+        ),
+        daemonRunning: Boolean(raw.daemonRunning) || runningCount > 0 || totalProcessing > 0,
+        daemonPids: raw.daemonPids || [],
+        mode,
+        daily,
+        dbOverview,
+        flowSummaries,
+        factories,
+        phaseStats,
+        runningTasks,
+        queueTotal,
+        totalDailyFiles,
+        totalDailyRows,
+        processedRowsTotal,
+        processedDedupRowsTotal,
+        totalComplete,
+        totalPending,
+        totalProcessing,
+        totalFailed,
+        badRows,
+        checkpoint,
+        runtimePerformance,
+        runtimeConfig,
+        runningCount,
+        activeFactoryCount,
+        dailyProcessedTrend30d,
+        alerts: []
+      };
+    }
+
+    function checkpointLandingStatus(row) {
+      const landed = num(row.landedFiles);
+      const completed = clamp(num(row.completeFiles), 0, landed);
+      const outstanding = clamp(
+        num(row.outstandingFiles, Math.max(0, landed - completed)),
+        0,
+        landed,
+      );
+      return { landed, completed, outstanding };
+    }
+
+    function buildDailyFlowStatusRows(factoryRows) {
+      const grouped = new Map();
+      factoryRows.forEach((row) => {
+        const statDate = String(row.sourceDate || "").slice(0, 10);
+        const flowType = lower(row.flowType);
+        if (!statDate || !FLOW_DEFS.some((flow) => flow.key === flowType)) return;
+        const status = checkpointLandingStatus(row);
+        const key = `${statDate}\u0000${flowType}`;
+        const item = grouped.get(key) || {
+          statDate, flowType, landedFiles: 0,
+          processedFiles: 0, outstandingFiles: 0,
+        };
+        item.landedFiles += status.landed;
+        item.processedFiles += status.completed;
+        item.outstandingFiles += status.outstanding;
+        grouped.set(key, item);
+      });
+      return [...grouped.values()];
+    }
+
+    function buildDailyProcessedTrend30d(rows, baseTs) {
+      const dateKeys = beijingCalendarDateKeys(baseTs);
+      const indexByDate = new Map();
+      const points = dateKeys.map((dateKey) => {
+        const point = {
+          localTs: Date.parse(`${dateKey}T00:00:00+08:00`),
+          dateKey,
+          dateLabel: dateKey.slice(5),
+          processCompleted: 0,
+          processOutstanding: 0,
+          materialCompleted: 0,
+          materialOutstanding: 0,
+          orderCompleted: 0,
+          orderOutstanding: 0,
+          faCompleted: 0,
+          faOutstanding: 0,
+        };
+        indexByDate.set(dateKey, point);
+        return point;
+      });
+      rows.forEach((row) => {
+        const dateKey = String(row.statDate || row.date || "").slice(0, 10);
+        const flowType = lower(row.flowType || row.type);
+        const target = indexByDate.get(dateKey);
+        if (!target) return;
+        if (!FLOW_DEFS.some((flow) => flow.key === flowType)) return;
+        target[`${flowType}Completed`] += num(
+          row.processedFiles ?? row.completeFiles
+        );
+        target[`${flowType}Outstanding`] += num(row.outstandingFiles);
+      });
+      return points;
+    }
+
+    function normalizeBadRows(raw) {
+      const recentFiles = Array.isArray(raw.recentFiles) ? raw.recentFiles : [];
+      const badRowRows = num(raw.badRowRows ?? raw.bad_row_rows);
+      const retryRowRows = num(raw.retryRowRows ?? raw.retry_row_rows);
+      const totalRows = num(raw.totalRows, badRowRows + retryRowRows);
+      return {
+        available: Boolean(raw.available),
+        source: raw.source || "filesystem",
+        dir: raw.dir || "/tmp/sfc_etl/bad_rows",
+        badRowFiles: num(raw.badRowFiles ?? raw.bad_row_files),
+        retryFiles: num(raw.retryFiles ?? raw.retry_files),
+        badRowRows,
+        retryRowRows,
+        totalRows,
+        latestBadRowAt: raw.latestBadRowAt || raw.latest_bad_row_at || null,
+        latestRetryAt: raw.latestRetryAt || raw.latest_retry_at || null,
+        recentFiles,
+        error: raw.error || null
+      };
+    }
+
+    function normalizeCheckpoint(raw) {
+      return {
+        available: Boolean(raw.available),
+        runtimeSeconds: num(raw.runtimeSeconds ?? raw.runtime_seconds),
+        byStatus: Array.isArray(raw.byStatus) ? raw.byStatus : [],
+        running: Array.isArray(raw.running) ? raw.running : [],
+        recentWrites: Array.isArray(raw.recentWrites) ? raw.recentWrites : [],
+        ingestionEfficiency: Array.isArray(raw.ingestionEfficiency)
+          ? raw.ingestionEfficiency
+          : [],
+        ingestionEfficiencySource: raw.ingestionEfficiencySource || "",
+        writeIntervals: Array.isArray(raw.writeIntervals) ? raw.writeIntervals : [],
+        dailyProcessedByFlow30d: Array.isArray(raw.dailyProcessedByFlow30d)
+          ? raw.dailyProcessedByFlow30d
+          : [],
+        todayCompletedByFlow: Array.isArray(raw.todayCompletedByFlow)
+          ? raw.todayCompletedByFlow
+          : [],
+        todayProcessingSummary: raw.todayProcessingSummary || {},
+        ingestionTotals: raw.ingestionTotals || {},
+        dailyFactoryStatus30d: Array.isArray(raw.dailyFactoryStatus30d)
+          ? raw.dailyFactoryStatus30d
+          : [],
+        taskProgress: raw.taskProgress || {},
+        recovery: raw.recovery || {},
+        error: raw.error || null
+      };
+    }
+
+    function getTypeAgg(byType, displayType) {
+      const empty = { files: 0, rows: 0, bytes: 0 };
+      if (!byType || typeof byType !== "object") return empty;
+      const keys = displayType === "Fa" ? ["Fa", "FA", "fa"] : [displayType, lower(displayType)];
+      for (const key of keys) {
+        const value = getCaseInsensitive(byType, key);
+        if (value) return value;
+      }
+      return empty;
+    }
+
+    function weightedAvg(pairs) {
+      let total = 0;
+      let weight = 0;
+      pairs.forEach(([value, w]) => {
+        if (value > 0 && w > 0) {
+          total += value * w;
+          weight += w;
+        }
+      });
+      return weight ? total / weight : 0;
+    }
+
+    function buildFactoryRows(daily) {
+      const detail = daily.byFactoryType || [];
+      const byFactory = daily.byFactory || {};
+      const map = new Map();
+      Object.keys(byFactory).forEach((cm) => {
+        const agg = byFactory[cm] || {};
+        map.set(cm, {
+          cm,
+          totalFiles: num(agg.files),
+          totalRows: num(agg.rows),
+          totalBytes: num(agg.bytes),
+          missingFiles: num(agg.missingFiles),
+          types: {}
+        });
+      });
+      detail.forEach((rec) => {
+        const cm = rec.cm || rec.factory || "Unknown";
+        if (!map.has(cm)) {
+          map.set(cm, { cm, totalFiles: 0, totalRows: 0, totalBytes: 0, missingFiles: 0, types: {} });
+        }
+        const item = map.get(cm);
+        const type = normalizeDisplayType(rec.logType);
+        item.types[type] = {
+          files: num(rec.files),
+          rows: num(rec.rows),
+          bytes: num(rec.bytes),
+          missingFiles: num(rec.missingFiles)
+        };
+        item.totalFiles += num(rec.files);
+        item.totalRows += num(rec.rows);
+        item.totalBytes += num(rec.bytes);
+        item.missingFiles += num(rec.missingFiles);
+      });
+      return Array.from(map.values()).sort((a, b) => b.totalRows - a.totalRows || a.cm.localeCompare(b.cm));
+    }
+
+    function normalizeDisplayType(type) {
+      const t = lower(type);
+      if (t === "fa") return "Fa";
+      if (t === "process") return "Process";
+      if (t === "material") return "Material";
+      if (t === "order") return "Order";
+      return String(type || "Unknown");
+    }
+
+    function appendHistory(status) {
+      const now = Date.now();
+      const prev = app.history[app.history.length - 1];
+      let rowRate = 0;
+      let fileRate = 0;
+      if (prev && now > prev.localTs) {
+        const dt = (now - prev.localTs) / 1000;
+        rowRate = Math.max(0, (status.totalDailyRows - prev.totalDailyRows) / dt);
+        fileRate = Math.max(0, (status.totalDailyFiles - prev.totalDailyFiles) / dt * 3600);
+      }
+      app.history.push({
+        localTs: now,
+        ts: status.timestamp || now,
+        queueTotal: status.queueTotal,
+        runningCount: status.runningCount,
+        badRowTotal: status.badRows.totalRows,
+        totalDailyRows: status.totalDailyRows,
+        totalDailyFiles: status.totalDailyFiles,
+        rowRate,
+        fileRate
+      });
+      if (app.history.length > 160) app.history.shift();
+    }
+
+    function generateAlerts(status, sourceOk) {
+      const alerts = [];
+      const now = Date.now();
+      if (!sourceOk) {
+        alerts.push({
+          level: "bad",
+          title: t("Real-Time Data Source Unavailable"),
+          message: app.lastError || t("Could not read /api/status or the monitor JSON in this directory.")
+        });
+        return alerts;
+      }
+      const ageSec = (now - status.timestamp) / 1000;
+      if (Number.isFinite(ageSec) && ageSec > DASHBOARD_CONFIG.staleWarnSec) {
+        alerts.push({
+          level: "warn",
+          title: t("Snapshot May Be Stale"),
+          message: t("The latest snapshot is {age} seconds old, exceeding the {limit}-second limit.", {
+            age: Math.round(ageSec), limit: DASHBOARD_CONFIG.staleWarnSec
+          })
+        });
+      }
+      if (!status.daemonRunning) {
+        alerts.push({
+          level: "bad",
+          title: t("Real-Time Daemon Is Not Running"),
+          message: t("RealtimeOpsWatcher detected no daemon PID; the real-time landing queue may not be advancing.")
+        });
+      }
+      if (status.dbOverview && status.dbOverview.available === false) {
+        alerts.push({
+          level: "bad",
+          title: t("Database Status Unavailable"),
+          message: status.dbOverview.error || t("Could not read package_Loginfo or package_LoginfoStageMetrics.")
+        });
+      }
+      if (status.queueTotal > DASHBOARD_CONFIG.queueWarnThreshold) {
+        alerts.push({
+          level: "warn",
+          title: t("Queue Backlog Exceeds Threshold"),
+          message: t("The current backlog is {count} tasks; the threshold is {limit}.", {
+            count: fmtNumber(status.queueTotal), limit: DASHBOARD_CONFIG.queueWarnThreshold
+          })
+        });
+      }
+      status.runningTasks.forEach((task) => {
+        const runningSeconds = num(task.runningSeconds);
+        if (runningSeconds >= DASHBOARD_CONFIG.longRunningWarnSec) {
+          alerts.push({
+            level: "warn",
+            title: t("File Runtime Is High"),
+            message: t("{file} has been in the {stage} stage for {duration}.", {
+              file: task.fileName || "-", stage: task.currentStage || "-", duration: fmtDurationSec(runningSeconds)
+            })
+          });
+        }
+      });
+      const missing = num(status.daily.missingFiles);
+      if (missing > 0) {
+        alerts.push({
+          level: "warn",
+          title: t("Missing Files in Today's Production"),
+          message: t("dailyProduction could not locate {count} files in the landing directory.", { count: fmtNumber(missing) })
+        });
+      }
+      if (status.badRows.retryRowRows > 0) {
+        alerts.push({
+          level: "warn",
+          title: t("Bad Rows Retry Backlog"),
+          message: t("retry_rows contains {rows} rows across {files} files.", {
+            rows: fmtNumber(status.badRows.retryRowRows), files: fmtNumber(status.badRows.retryFiles)
+          })
+        });
+      }
+      if (status.badRows.badRowRows > 0) {
+        alerts.push({
+          level: "bad",
+          title: t("Quarantined Bad Rows Files"),
+          message: t("bad_rows contains {rows} rows across {files} quarantined files.", {
+            rows: fmtNumber(status.badRows.badRowRows), files: fmtNumber(status.badRows.badRowFiles)
+          })
+        });
+      }
+      if (!status.badRows.available && status.badRows.error) {
+        alerts.push({
+          level: "warn",
+          title: t("Bad Rows Directory Unavailable"),
+          message: status.badRows.error
+        });
+      }
+      status.flowSummaries.forEach((flow) => {
+        if (flow.dbFailed + flow.sessionFail > 0) {
+          alerts.push({
+            level: "bad",
+            title: t("{flow} Has Failures", { flow: t(flow.label) }),
+            message: t("DB failedStage={db}, session fail={session}. Check the logs and DLQ.", {
+              db: fmtNumber(flow.dbFailed), session: fmtNumber(flow.sessionFail)
+            })
+          });
+        }
+      });
+      if (alerts.length === 0) {
+        alerts.push({
+          level: "ok",
+          title: t("No Exceptions"),
+          message: t("The real-time daemon, queue, and database status have not triggered any alert thresholds.")
+        });
+      }
+      return alerts;
+    }
+
+    function render(status, sourceOk) {
+      const now = Date.now();
+      const alerts = generateAlerts(status, sourceOk);
+      renderHeader(status, sourceOk, alerts);
+      renderOverview(status);
+      renderFlows(status);
+      renderRunningTasks(status);
+      renderTaskProgress(status);
+      renderWriteDetails(status);
+      renderBadRows(status);
+      renderAlerts(alerts);
+      renderFactories(status);
+      renderRealtimeFactories(status);
+      renderDailyFactoryStatus(status);
+      renderStages(status);
+      renderRuntimePerformance(status);
+      renderConfig(status);
+      drawCharts(status);
+      els.windowText.textContent = currentWindowLabel(now);
+    }
+
+    function renderHeader(status, sourceOk, alerts) {
+      els.sourceDot.className = `dot ${sourceOk ? "live" : "bad"}`;
+      els.sourceText.textContent = sourceOk ? t("Real-time data connected") : t("Waiting for real-time data");
+      els.lastRefreshText.textContent = fmtClock(Date.now());
+      els.snapshotText.textContent = sourceOk ? fmtDateTime(status.timestamp) : "--";
+      els.daemonText.textContent = status.daemonRunning
+        ? t("Running PID {pid}", { pid: status.daemonPids.join(",") || "-" })
+        : t("Not detected");
+      els.dbText.textContent = `${status.database || DASHBOARD_CONFIG.databaseName} @ ${status.dbHost || t("Not configured")}:${status.dbPort || DASHBOARD_CONFIG.databasePort}`;
+      els.rootText.textContent = status.root || "-";
+      els.endpointText.textContent = app.activeEndpoint
+        ? new URL(app.activeEndpoint, window.location.href).href
+        : t("Not connected");
+    }
+
+    function renderOverview(status) {
+      const checkpoint = status.checkpoint || normalizeCheckpoint({});
+      const summary = checkpoint.taskProgress?.summary || {};
+      const recovery = checkpoint.recovery || {};
+      const badRows = status.badRows || normalizeBadRows({});
+      els.liveStateNote.textContent = checkpoint.available
+        ? t("Snapshot {time} · All metrics are read-only and do not trigger ingestion", { time: fmtDateTime(status.timestamp) })
+        : (checkpoint.error || t("Checkpoint data is temporarily unavailable"));
+      const liveItems = [
+        [t("Registered Files"), fmtNumber(summary.totalFiles)],
+        [t("Processed Files"), fmtNumber(summary.completeFiles)],
+        [t("Queued Files"), fmtNumber(summary.pendingFiles)],
+        [t("Processing"), fmtNumber(summary.runningFiles)],
+        [t("Failed Files"), fmtNumber(summary.failedFiles)],
+        [t("Active Ingestion Services"), recovery.runnerActive
+          ? `${t("Running")}${Array.isArray(recovery.runnerFlows) && recovery.runnerFlows.length
+            ? ` · ${recovery.runnerFlows.map((flow) => t(
+                FLOW_DEFS.find((item) => item.key === flow)?.label || flow
+              )).join(" / ")}`
+            : ""}`
+          : t("Not detected")],
+        [t("Resume / Retry Attempts"), fmtNumber(recovery.resumeAttempts)],
+        [t("Resumed Files"), fmtNumber(recovery.resumedFiles)],
+        [t("Possibly Interrupted Files"), fmtNumber(recovery.staleRunningFiles)],
+        [t("Latest Resume Time"), recovery.latestResumeAt || "--"],
+        [t("Current Bad Rows"), fmtNumber(badRows.totalRows)],
+      ];
+      els.liveStateGrid.innerHTML = liveItems.map(([label, value]) =>
+        `<div class="config-cell"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`
+      ).join("");
+      els.runtimeVal.textContent = checkpoint.available
+        ? fmtDurationSec(checkpoint.runtimeSeconds) : "--";
+      els.runtimeSub.textContent = checkpoint.available
+        ? t("Since checkpoint first started")
+        : (checkpoint.error || t("Checkpoint data is temporarily unavailable"));
+      els.todayFilesVal.textContent = fmtNumber(status.totalDailyFiles);
+      els.todayRowsVal.textContent = fmtRows(status.totalDailyRows);
+      els.processedRowsVal.textContent = fmtRows(status.processedRowsTotal);
+      els.processedDedupRowsVal.textContent = fmtRows(status.processedDedupRowsTotal);
+      els.queueVal.textContent = fmtNumber(status.queueTotal);
+      els.queueBar.style.width = `${clamp(status.queueTotal / Math.max(1, DASHBOARD_CONFIG.queueWarnThreshold * 2) * 100, 0, 100)}%`;
+      els.runningVal.textContent = fmtNumber(status.runningCount);
+      els.completeVal.textContent = fmtRows(
+        checkpoint.byStatus
+          .filter((row) => lower(row.status) === "complete")
+          .reduce((sum, row) => sum + num(row.validRows), 0)
+      );
+      els.historicalIngestedBytesVal.textContent = fmtBytes(
+        checkpoint.ingestionTotals.historicalIngestedBytes
+      );
+      els.historicalIngestedBytesSub.textContent =
+        checkpoint.ingestionTotals.historyStartedAt
+          ? t("History started: {time}", {
+            time: checkpoint.ingestionTotals.historyStartedAt
+          })
+          : t("All completed checkpoints since execution began");
+      els.todayRealtimeIngestedBytesVal.textContent = fmtBytes(
+        checkpoint.ingestionTotals.todayRealtimeIngestedBytes
+      );
+      els.badRowsVal.textContent = fmtNumber(badRows.totalRows);
+      els.badRowsSub.textContent = badRows.source === "sfcEtlFileCheckpoint"
+        ? t("{confirmed} confirmed files · {invalid} invalid rows · Source: checkpoint", {
+          confirmed: fmtNumber(badRows.badRowFiles), invalid: fmtNumber(badRows.totalRows)
+        })
+        : t("{quarantined} quarantined files · {retry} retry files · {rows} rows pending retry", {
+          quarantined: fmtNumber(badRows.badRowFiles), retry: fmtNumber(badRows.retryFiles),
+          rows: fmtNumber(badRows.retryRowRows)
+        });
+      els.badRowsMetric.classList.remove("warn", "bad");
+      if (badRows.retryRowRows > 0) {
+        els.badRowsMetric.classList.add("warn");
+      }
+      if (badRows.badRowRows > 0) {
+        els.badRowsMetric.classList.add("bad");
+      }
+      els.factoryVal.textContent = fmtNumber(status.activeFactoryCount);
+    }
+
+    function renderFlows(status) {
+      const maxRows = Math.max(1, ...status.flowSummaries.map((flow) => flow.rows));
+      els.flowGrid.innerHTML = status.flowSummaries.map((flow) => {
+        const level = flow.dbFailed + flow.sessionFail > 0 ? "bad" : flow.queue > DASHBOARD_CONFIG.queueWarnThreshold ? "warn" : "live";
+        const pct = clamp(flow.rows / maxRows * 100, 0, 100);
+        return `
+          <article class="flow-card">
+            <div>
+              <div class="flow-card-head">
+                <div>
+                  <h2 class="flow-title">${escapeHtml(t(flow.label))}</h2>
+                  <div class="flow-sub">${escapeHtml(t("Target table {table}", { table: flow.table }))}</div>
+                  <div class="flow-head-tags">
+                    <span class="flow-mini-tab">${escapeHtml(t("Processed today {count}", { count: fmtNumber(flow.todayProcessedFiles) }))}</span>
+                  </div>
+                </div>
+                <span class="lamp ${level}" aria-hidden="true"></span>
+              </div>
+              <div class="bar" style="margin-top:14px" aria-hidden="true"><span style="width:${pct}%"></span></div>
+            </div>
+            <div class="flow-stats">
+              <div><strong>${fmtNumber(flow.files)}</strong>${t("Today's files")}</div>
+              <div><strong>${fmtRows(flow.rows)}</strong>${t("Today's rows")}</div>
+              <div><strong>${fmtNumber(flow.checkpointComplete)}</strong>${t("Processed files")}</div>
+              <div><strong>${fmtNumber(flow.todayProcessedFiles)}</strong>${t("Today's landed files processed")}</div>
+              <div><strong>${fmtNumber(flow.checkpointPending || flow.queue)}</strong>${t("Queued files")}</div>
+              <div><strong>${fmtMs(flow.avgMs)}</strong>${t("Average stage time")}</div>
+              <div><strong>${fmtNumber(flow.checkpointRunning || flow.dbProcessing)}</strong>${t("Processing")}</div>
+              <div><strong>${fmtNumber(flow.checkpointFailed || (flow.dbFailed + flow.sessionFail))}</strong>${t("Failed")}</div>
+            </div>
+            <div class="last-file"><strong>${t("Latest file")}</strong> ${escapeHtml(flow.lastFile || "-")}</div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function renderRunningTasks(status) {
+      const rows = status.runningTasks.slice(0, 80);
+      if (!rows.length) {
+        els.runningTaskBody.innerHTML = `<tr><td colspan="7">${t("No files are currently running. Waiting for the next sfcEtlFileCheckpoint snapshot.")}</td></tr>`;
+        return;
+      }
+      els.runningTaskBody.innerHTML = rows.map((task) => {
+        const rowsCount = task.rowsCount ?? task.rowCount ?? task.totalRows ?? "";
+        const runningSeconds = num(task.runningSeconds);
+        const rate = rowsCount && runningSeconds > 0
+          ? `${fmtNumber(num(rowsCount) / runningSeconds)}/${currentLanguage === "zh" ? "秒" : "s"}`
+          : "--";
+        const level = lower(task.currentStageStatus) === "failed" ? "bad" : runningSeconds > DASHBOARD_CONFIG.longRunningWarnSec ? "warn" : "ok";
+        return `
+          <tr>
+            <td title="${escapeHtml(task.fileName || "")}">${escapeHtml(shorten(task.fileName || "-", 86))}</td>
+            <td>${escapeHtml(task.flowType || "-")}</td>
+            <td>${escapeHtml(task.currentStage || "-")}</td>
+            <td><span class="pill ${level}">${escapeHtml(task.currentStageStatus || task.status || "-")}</span></td>
+            <td>${fmtDurationSec(runningSeconds)}</td>
+            <td>${rowsCount ? fmtNumber(rowsCount) : "--"}</td>
+            <td>${rate}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderBadRows(status) {
+      const badRows = status.badRows || normalizeBadRows({});
+      const latest = badRows.latestRetryAt || badRows.latestBadRowAt;
+      els.badRowsDirText.textContent = latest
+        ? `${badRows.dir || "-"} · ${t("Last updated {time}", { time: fmtDateTime(Date.parse(latest)) })}`
+        : (badRows.dir || t("bad_rows directory"));
+      const rows = badRows.recentFiles || [];
+      if (!badRows.available) {
+        els.badRowsTableBody.innerHTML = `<tr><td colspan="7">${escapeHtml(badRows.error || t("The bad_rows directory is temporarily unavailable. Waiting for a realtime-watch snapshot."))}</td></tr>`;
+        return;
+      }
+      if (!rows.length) {
+        els.badRowsTableBody.innerHTML = `<tr><td colspan="7">${t("No bad_rows or retry_rows files. DLQ status is normal.")}</td></tr>`;
+        return;
+      }
+      els.badRowsTableBody.innerHTML = rows.map((row) => {
+        const kind = lower(row.kind);
+        const level = kind === "retry_rows" ? "warn" : "bad";
+        const kindLabel = kind === "checkpoint_invalid"
+          ? t("DB Confirmed")
+          : (kind === "retry_rows" ? t("Pending Retry") : t("Quarantined"));
+        return `
+          <tr>
+            <td title="${escapeHtml(row.fileName || "")}">${escapeHtml(shorten(row.fileName || "-", 72))}</td>
+            <td><span class="pill ${level}">${escapeHtml(kindLabel)}</span></td>
+            <td>${fmtNumber(row.rows)}</td>
+            <td>${fmtBytes(row.sizeBytes)}</td>
+            <td>${escapeHtml(row.modifiedAt || "-")}</td>
+            <td title="${escapeHtml(row.sourceFile || "")}">${escapeHtml(shorten(row.sourceFile || "-", 64))}</td>
+            <td title="${escapeHtml(row.rootCause || "")}">${escapeHtml(shorten(row.rootCause || "-", 110))}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderWriteDetails(status) {
+      const checkpoint = status.checkpoint || normalizeCheckpoint({});
+      const rows = [...checkpoint.running, ...checkpoint.recentWrites]
+        .filter((row, index, all) => all.findIndex((item) =>
+          `${item.filePath || ""}:${item.fileName || ""}` === `${row.filePath || ""}:${row.fileName || ""}`
+        ) === index)
+        .slice(0, 100);
+      els.writeDetailNote.textContent = checkpoint.available
+        ? t("Latest {count} records · sfcEtlFileCheckpoint", { count: fmtNumber(rows.length) })
+        : (checkpoint.error || t("Checkpoint table unavailable"));
+      if (!rows.length) {
+        els.writeDetailBody.innerHTML = `<tr><td colspan="9">${t("No checkpoint write records.")}</td></tr>`;
+        return;
+      }
+      els.writeDetailBody.innerHTML = rows.map((row) => {
+        const statusText = row.status || "-";
+        const level = statusText === "failed" ? "bad" : statusText === "running" ? "warn" : "ok";
+        const duration = statusText === "running" ? num(row.runningSeconds) : 0;
+        return `<tr>
+          <td title="${escapeHtml(row.filePath || row.fileName || "")}">${escapeHtml(shorten(row.fileName || "-", 74))}</td>
+          <td>${escapeHtml(fileSourceWindow(row))}</td>
+          <td>${escapeHtml(row.flowType || "-")}</td>
+          <td><span class="pill ${level}">${escapeHtml(statusText)}</span></td>
+          <td>${escapeHtml(row.startedAt || "-")}<br>${escapeHtml(row.finishedAt || row.updatedAt || "-")}</td>
+          <td>${duration ? fmtDurationSec(duration) : "--"}</td>
+          <td>${fmtNumber(row.rowsRead)} / ${fmtNumber(row.validRows)} / ${fmtNumber(row.mergedRows)}</td>
+          <td>${fmtNumber(row.attemptCount)}</td>
+          <td title="${escapeHtml(row.lastError || "")}">${escapeHtml(shorten(row.lastError || "-", 96))}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function fileSourceWindow(row) {
+      const match = String(row.filePath || "").match(/\/(\d{4})\/(\d{2})\/(\d{2})(?:\/|$)/);
+      const date = match ? `${match[1]}-${match[2]}-${match[3]}` : t("Unknown date");
+      const ns = num(row.fileMtimeNs);
+      if (!ns) return date;
+      const landed = new Date(ns / 1e6);
+      const minute = landed.getMinutes() < 30 ? "00" : "30";
+      return `${date} ${two(landed.getHours())}:${minute}`;
+    }
+
+    function renderTaskProgress(status) {
+      const progress = status.checkpoint?.taskProgress || {};
+      const summary = progress.summary || {};
+      const windows = Array.isArray(progress.windows) ? progress.windows : [];
+      els.taskProgressNote.textContent = status.checkpoint?.available
+        ? t("Completed {done} / {total} files ({percent}%)", {
+          done: fmtNumber(summary.completeFiles), total: fmtNumber(summary.totalFiles),
+          percent: num(summary.progressPercent).toFixed(1)
+        })
+        : (status.checkpoint?.error || t("Checkpoint table unavailable"));
+      if (!windows.length) {
+        els.taskProgressBody.innerHTML = `<tr><td colspan="8">${t("No checkpoint task file records.")}</td></tr>`;
+        return;
+      }
+      els.taskProgressBody.innerHTML = windows.map((row) => `
+        <tr>
+          <td>${escapeHtml(row.sourceDate || "-")}</td>
+          <td>${escapeHtml(row.landingWindowStart || "-")}</td>
+          <td>${escapeHtml(row.flowType || "-")}</td>
+          <td>${num(row.progressPercent).toFixed(1)}%</td>
+          <td>${fmtNumber(row.totalFiles)}</td>
+          <td>${fmtNumber(row.completeFiles)} / ${fmtNumber(row.runningFiles)} / ${fmtNumber(row.failedFiles)} / ${fmtNumber(row.pendingFiles)}</td>
+          <td>${fmtNumber(row.rowsRead)} / ${fmtNumber(row.validRows)} / ${fmtNumber(row.mergedRows)}</td>
+          <td>${escapeHtml(row.firstStartedAt || "-")}<br>${escapeHtml(row.lastFinishedAt || "-")}</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderAlerts(alerts) {
+      els.alertList.innerHTML = alerts.map((alert) => `
+        <div class="alert-item">
+          <div class="alert-top">
+            <span class="alert-title">${escapeHtml(alert.title)}</span>
+            <span class="pill ${alert.level}">${t(alert.level.toUpperCase())}</span>
+          </div>
+          <div class="alert-message">${escapeHtml(alert.message)}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderFactories(status) {
+      if (!status.factories.length) {
+        els.factoryTableBody.innerHTML = `<tr><td colspan="8">${t("No factory-level data today. Waiting for dailyProduction.byFactoryType.")}</td></tr>`;
+        return;
+      }
+      els.factoryTableBody.innerHTML = status.factories.slice(0, 120).map((row) => {
+        const cell = (type) => {
+          const item = row.types[type] || {};
+          return `${fmtNumber(item.files || 0)} / ${fmtRows(item.rows || 0)}`;
+        };
+        const missLevel = row.missingFiles > 0 ? "warn" : "ok";
+        return `
+          <tr>
+            <td class="factory-name">${escapeHtml(row.cm)}</td>
+            <td>${cell("Process")}</td>
+            <td>${cell("Material")}</td>
+            <td>${cell("Order")}</td>
+            <td>${cell("Fa")}</td>
+            <td>${fmtNumber(row.totalFiles)}</td>
+            <td>${fmtRows(row.totalRows)}</td>
+            <td><span class="pill ${missLevel}">${fmtNumber(row.missingFiles)}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderRealtimeFactories(status) {
+      const landed = status.raw.landingToday?.byFactory || {};
+      const checkpoint = status.checkpoint?.taskProgress?.byFactory || [];
+      const progress = new Map(checkpoint.map((row) => [String(row.factory), row]));
+      const factories = new Set([...Object.keys(landed), ...progress.keys()]);
+      els.realtimeFactoryNote.textContent = t("Landing scan found {count} factories; checkpoints represent files added to the task queue", {
+        count: fmtNumber(factories.size)
+      });
+      if (!factories.size) {
+        els.realtimeFactoryBody.innerHTML = `<tr><td colspan="10">${t("No factory landing or checkpoint files today.")}</td></tr>`;
+        return;
+      }
+      els.realtimeFactoryBody.innerHTML = [...factories].sort().map((factory) => {
+        const source = landed[factory] || {};
+        const item = progress.get(factory) || {};
+        const total = num(item.landedFiles);
+        const complete = num(item.completeFiles);
+        const percent = total ? (complete * 100 / total).toFixed(1) : "--";
+        return `<tr>
+          <td>${escapeHtml(factory)}</td><td>${fmtNumber(source.files)}</td>
+          <td>${fmtNumber(total)}</td><td>${fmtNumber(complete)}</td>
+          <td>${fmtNumber(item.pendingFiles)}</td><td>${fmtNumber(item.runningFiles)}</td>
+          <td>${fmtNumber(item.failedFiles)}</td><td>${percent === "--" ? "--" : `${percent}%`}</td>
+          <td>${escapeHtml(source.latestLandedAt || "-")}</td>
+          <td>${escapeHtml(item.latestCheckpointAt || "-")}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function renderDailyFactoryStatus(status) {
+      const sourceRows = status.checkpoint?.dailyFactoryStatus30d || [];
+      const grouped = new Map();
+      sourceRows.forEach((row) => {
+        const sourceDate = String(row.sourceDate || t("Unknown date"));
+        const factory = String(row.factory || t("Unknown factory"));
+        const key = `${sourceDate}\u0000${factory}`;
+        const item = grouped.get(key) || {
+          sourceDate, factory, types: {},
+          landedFiles: 0, completeFiles: 0, outstandingFiles: 0,
+          runningFiles: 0, failedFiles: 0, rowsRead: 0, latestUpdate: null,
+        };
+        item.types[lower(row.flowType)] = row;
+        for (const field of [
+          "landedFiles", "completeFiles", "outstandingFiles",
+          "runningFiles", "failedFiles", "rowsRead",
+        ]) {
+          item[field] += num(row[field]);
+        }
+        if (row.latestUpdate && (
+          !item.latestUpdate || String(row.latestUpdate) > item.latestUpdate
+        )) {
+          item.latestUpdate = String(row.latestUpdate);
+        }
+        grouped.set(key, item);
+      });
+      const allRows = [...grouped.values()];
+      const today = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Shanghai",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date(status.timestamp || Date.now()));
+      if (!app.dailyFactoryDate) app.dailyFactoryDate = today;
+      const minimumDate = new Date(`${today}T00:00:00+08:00`);
+      minimumDate.setDate(minimumDate.getDate() - 29);
+      els.dailyFactoryDate.min = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Shanghai",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(minimumDate);
+      els.dailyFactoryDate.max = today;
+      els.dailyFactoryDate.value = app.dailyFactoryDate;
+      const rows = allRows.filter((item) =>
+        item.sourceDate === app.dailyFactoryDate
+      ).sort((a, b) =>
+        b.sourceDate.localeCompare(a.sourceDate)
+          || b.landedFiles - a.landedFiles
+          || a.factory.localeCompare(b.factory)
+      );
+      const mode = app.dailyFactoryDate === today ? t("Real-time") : t("Historical");
+      els.dailyFactoryStatusNote.textContent =
+        t("Source: sfcEtlFileCheckpoint · {date} · {mode} · {count} factories", {
+          date: app.dailyFactoryDate,
+          mode,
+          count: fmtNumber(rows.length)
+        });
+      if (!rows.length) {
+        els.dailyFactoryStatusBody.innerHTML =
+          `<tr><td colspan="13">${t("No checkpoint factory status records for {date}.", {
+            date: app.dailyFactoryDate
+          })}</td></tr>`;
+        return;
+      }
+      const typeCell = (item, type) => {
+        const row = item.types[type] || {};
+        return `${fmtNumber(row.landedFiles)} / ${fmtNumber(row.completeFiles)} / ${fmtNumber(row.outstandingFiles)}`;
+      };
+      els.dailyFactoryStatusBody.innerHTML = rows.map((item) => `
+        <tr>
+          <td>${escapeHtml(item.sourceDate)}</td>
+          <td class="factory-name">${escapeHtml(item.factory)}</td>
+          <td>${typeCell(item, "process")}</td>
+          <td>${typeCell(item, "material")}</td>
+          <td>${typeCell(item, "order")}</td>
+          <td>${typeCell(item, "fa")}</td>
+          <td>${fmtNumber(item.landedFiles)}</td>
+          <td>${fmtNumber(item.completeFiles)}</td>
+          <td>${fmtNumber(item.outstandingFiles)}</td>
+          <td>${fmtNumber(item.runningFiles)}</td>
+          <td>${fmtNumber(item.failedFiles)}</td>
+          <td>${fmtRows(item.rowsRead)}</td>
+          <td>${escapeHtml(item.latestUpdate || "-")}</td>
+        </tr>
+      `).join("");
+    }
+
+    function beijingCalendarDateKeys(baseTs, count = 30) {
+      const baseDate = fmtDate(baseTs);
+      const cursor = new Date(`${baseDate}T12:00:00+08:00`);
+      const dates = [];
+      while (dates.length < count) {
+        dates.push(fmtDate(cursor.getTime()));
+        cursor.setUTCDate(cursor.getUTCDate() - 1);
+      }
+      return dates.reverse();
+    }
+
+    function orderedDateRange(start, end) {
+      return start <= end ? [start, end] : [end, start];
+    }
+
+    function calendarDateKeys(start, end) {
+      if (!start) return [];
+      const [first, last] = orderedDateRange(start, end || start);
+      const cursor = new Date(`${first}T12:00:00+08:00`);
+      const lastTs = Date.parse(`${last}T12:00:00+08:00`);
+      const dates = [];
+      while (cursor.getTime() <= lastTs && dates.length < 366) {
+        dates.push(fmtDate(cursor.getTime()));
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+      }
+      return dates;
+    }
+
+    function shiftCalendarMonth(monthKey, amount) {
+      const current = new Date(`${monthKey}-01T12:00:00+08:00`);
+      current.setUTCMonth(current.getUTCMonth() + amount);
+      return fmtDate(current.getTime()).slice(0, 7);
+    }
+
+    function renderFactoryHistoryDateCalendar() {
+      const monthKey = app.factoryHistoryCalendarMonth
+        || (app.factoryHistoryDateStart || app.factoryHistoryCalendarMax).slice(0, 7);
+      if (!monthKey) return;
+      app.factoryHistoryCalendarMonth = monthKey;
+      els.factoryHistoryPrevMonth.disabled = Boolean(
+        app.factoryHistoryCalendarMin
+        && shiftCalendarMonth(monthKey, -1) < app.factoryHistoryCalendarMin.slice(0, 7)
+      );
+      els.factoryHistoryNextMonth.disabled = Boolean(
+        app.factoryHistoryCalendarMax
+        && shiftCalendarMonth(monthKey, 1) > app.factoryHistoryCalendarMax.slice(0, 7)
+      );
+      const monthStart = new Date(`${monthKey}-01T12:00:00+08:00`);
+      const gridStart = new Date(monthStart.getTime());
+      gridStart.setUTCDate(gridStart.getUTCDate() - gridStart.getUTCDay());
+      const locale = currentLanguage === "zh" ? "zh-CN" : "en-US";
+      els.factoryHistoryCalendarMonth.textContent = new Intl.DateTimeFormat(locale, {
+        year: "numeric",
+        month: "long",
+        timeZone: "Asia/Shanghai",
+      }).format(monthStart);
+      const weekdays = currentLanguage === "zh"
+        ? ["日", "一", "二", "三", "四", "五", "六"]
+        : ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+      const activeStart = app.factoryHistoryDateSelecting
+        ? app.factoryHistoryDateAnchor
+        : app.factoryHistoryDateStart;
+      const activeEnd = app.factoryHistoryDateSelecting
+        ? (app.factoryHistoryDateHover || app.factoryHistoryDateAnchor)
+        : (app.factoryHistoryDateEnd || app.factoryHistoryDateStart);
+      const [rangeStart, rangeEnd] = activeStart
+        ? orderedDateRange(activeStart, activeEnd)
+        : ["", ""];
+      const cells = weekdays.map((day) =>
+        `<span class="factory-date-weekday">${day}</span>`
+      );
+      for (let index = 0; index < 42; index += 1) {
+        const cursor = new Date(gridStart.getTime());
+        cursor.setUTCDate(gridStart.getUTCDate() + index);
+        const dateKey = fmtDate(cursor.getTime());
+        const disabled = (
+          app.factoryHistoryCalendarMin && dateKey < app.factoryHistoryCalendarMin
+        ) || (
+          app.factoryHistoryCalendarMax && dateKey > app.factoryHistoryCalendarMax
+        );
+        const classes = ["factory-date-day"];
+        if (dateKey.slice(0, 7) !== monthKey) classes.push("outside-month");
+        if (rangeStart && dateKey >= rangeStart && dateKey <= rangeEnd) {
+          classes.push("in-range");
+        }
+        if (dateKey === rangeStart || dateKey === rangeEnd) classes.push("range-edge");
+        cells.push(
+          `<button type="button" class="${classes.join(" ")}" data-date="${dateKey}"${
+            disabled ? " disabled" : ""
+          }>${Number(dateKey.slice(8, 10))}</button>`
+        );
+      }
+      els.factoryHistoryCalendarGrid.innerHTML = cells.join("");
+    }
+
+    function renderFactoryHistoryCharts(status) {
+      const defaultDateKeys = beijingCalendarDateKeys(status.timestamp || Date.now());
+      const sourceRows = status.checkpoint?.dailyFactoryStatus30d || [];
+      const availableDateKeys = [...new Set(sourceRows.map((row) =>
+        String(row.sourceDate || "").slice(0, 10)
+      ).filter(Boolean))].sort();
+      app.factoryHistoryCalendarMin = availableDateKeys[0] || defaultDateKeys[0] || "";
+      app.factoryHistoryCalendarMax = fmtDate(status.timestamp || Date.now());
+      if (!app.factoryHistoryCalendarMonth) {
+        app.factoryHistoryCalendarMonth = (
+          app.factoryHistoryDateStart || app.factoryHistoryCalendarMax
+        ).slice(0, 7);
+      }
+      els.factoryHistoryDateTrigger.textContent = app.factoryHistoryDateStart
+        ? (
+          app.factoryHistoryDateStart === app.factoryHistoryDateEnd
+            ? app.factoryHistoryDateStart
+            : `${app.factoryHistoryDateStart} ~ ${app.factoryHistoryDateEnd}`
+        )
+        : t("Last 30 Days");
+      const dateKeys = app.factoryHistoryDateStart
+        ? calendarDateKeys(app.factoryHistoryDateStart, app.factoryHistoryDateEnd)
+        : defaultDateKeys;
+      renderFactoryHistoryDateCalendar();
+      const allowedDates = new Set(dateKeys);
+      const byFactory = new Map();
+      sourceRows.forEach((row) => {
+        const dateKey = String(row.sourceDate || "").slice(0, 10);
+        if (!allowedDates.has(dateKey)) return;
+        const factory = String(row.factory || t("Unknown factory"));
+        if (!byFactory.has(factory)) byFactory.set(factory, new Map());
+        const byDate = byFactory.get(factory);
+        if (!byDate.has(dateKey)) byDate.set(dateKey, new Map());
+        const flowType = lower(row.flowType);
+        if (!FLOW_DEFS.some((flow) => flow.key === flowType)) return;
+        const byFlow = byDate.get(dateKey);
+        const status = checkpointLandingStatus(row);
+        const totals = byFlow.get(flowType) || {
+          completed: 0, outstanding: 0, landed: 0,
+        };
+        totals.completed += status.completed;
+        totals.outstanding += status.outstanding;
+        totals.landed += status.landed;
+        byFlow.set(flowType, totals);
+      });
+      const factories = [...byFactory.keys()].sort((a, b) => a.localeCompare(b));
+      const first = dateKeys[0] || "--";
+      const last = dateKeys[dateKeys.length - 1] || "--";
+      if (!factories.length) {
+        els.factoryHistoryStatusNote.textContent =
+          t("No factory checkpoint status is available for the last 30 Beijing calendar days.");
+        els.factoryHistoryFactory.innerHTML = "";
+        els.factoryHistoryCanvas.setAttribute(
+          "aria-label",
+          t("No factory checkpoint status is available for the last 30 Beijing calendar days."),
+        );
+        drawGroupedBarChart(els.factoryHistoryCanvas, {
+          points: [],
+          series: [],
+          yLabel: t("files/day"),
+          showSeriesSummary: false,
+        });
+        return;
+      }
+      const landedByFactory = new Map(factories.map((factory) => {
+        let total = 0;
+        byFactory.get(factory).forEach((byFlow) => {
+          byFlow.forEach((values) => { total += num(values.landed); });
+        });
+        return [factory, total];
+      }));
+      if (app.factoryHistoryFactory !== "__all__"
+          && !byFactory.has(app.factoryHistoryFactory)) {
+        app.factoryHistoryFactory = [...factories].sort((a, b) =>
+          landedByFactory.get(b) - landedByFactory.get(a) || a.localeCompare(b)
+        )[0];
+      }
+      if (!FLOW_DEFS.some((flow) => flow.key === app.factoryHistoryFlow)
+          && app.factoryHistoryFlow !== "all") {
+        app.factoryHistoryFlow = "all";
+      }
+      els.factoryHistoryFactory.innerHTML = [
+        `<option value="__all__">${escapeHtml(t("All Factories"))}</option>`,
+        ...factories.map((factory) =>
+          `<option value="${escapeHtml(factory)}">${escapeHtml(factory)}</option>`
+        ),
+      ].join("");
+      els.factoryHistoryFactory.value = app.factoryHistoryFactory;
+      els.factoryHistoryFlow.value = app.factoryHistoryFlow;
+      const selectedFlow = FLOW_DEFS.find((flow) => flow.key === app.factoryHistoryFlow);
+      const activeFlows = selectedFlow ? [selectedFlow] : FLOW_DEFS;
+      els.factoryHistoryCanvas.style.minWidth = "1200px";
+      const allFactoriesSelected = app.factoryHistoryFactory === "__all__";
+      const factoryLabel = allFactoriesSelected
+        ? t("All Factories")
+        : app.factoryHistoryFactory;
+      const byDate = allFactoriesSelected ? new Map() : byFactory.get(app.factoryHistoryFactory);
+      if (allFactoriesSelected) {
+        byFactory.forEach((factoryDates) => {
+          factoryDates.forEach((dateFlows, dateKey) => {
+            if (!byDate.has(dateKey)) byDate.set(dateKey, new Map());
+            const combinedFlows = byDate.get(dateKey);
+            dateFlows.forEach((values, flowType) => {
+              const combined = combinedFlows.get(flowType) || {
+                completed: 0, outstanding: 0, landed: 0,
+              };
+              combined.completed += num(values.completed);
+              combined.outstanding += num(values.outstanding);
+              combined.landed += num(values.landed);
+              combinedFlows.set(flowType, combined);
+            });
+          });
+        });
+      }
+      const points = dateKeys.map((dateKey) => {
+        const point = { dateKey, dateLabel: dateKey.slice(5) };
+        const dateFlows = byDate.get(dateKey) || new Map();
+        FLOW_DEFS.forEach((flow) => {
+          const source = dateFlows.get(flow.key) || {};
+          const landed = num(source.landed);
+          const completed = clamp(num(source.completed), 0, landed);
+          const outstanding = clamp(num(source.outstanding), 0, landed);
+          point[`${flow.key}Completed`] = completed;
+          point[`${flow.key}Outstanding`] = outstanding;
+          point[`${flow.key}BacklogFactories`] = [];
+          if (allFactoriesSelected) {
+            byFactory.forEach((factoryDates, factory) => {
+              const factoryFlow = factoryDates.get(dateKey)?.get(flow.key) || {};
+              const factoryLanded = num(factoryFlow.landed);
+              const factoryCompleted = clamp(num(factoryFlow.completed), 0, factoryLanded);
+              const factoryOutstanding = Math.max(0, factoryLanded - factoryCompleted);
+              if (factoryOutstanding > 0) {
+                point[`${flow.key}BacklogFactories`].push({
+                  factory,
+                  outstanding: factoryOutstanding,
+                });
+              }
+            });
+            point[`${flow.key}BacklogFactories`].sort((a, b) =>
+              b.outstanding - a.outstanding || a.factory.localeCompare(b.factory)
+            );
+          } else if (point[`${flow.key}Outstanding`] > 0) {
+            point[`${flow.key}BacklogFactories`].push({
+              factory: app.factoryHistoryFactory,
+              outstanding: point[`${flow.key}Outstanding`],
+            });
+          }
+        });
+        return point;
+      });
+      const stackGroups = activeFlows.map((flow) => ({
+        completedKey: `${flow.key}Completed`,
+        outstandingKey: `${flow.key}Outstanding`,
+        backlogFactoriesKey: `${flow.key}BacklogFactories`,
+        label: t(flow.label),
+        color: flow.color,
+      }));
+      const typeLabel = selectedFlow ? t(selectedFlow.label) : t("All File Types");
+      const completed = points.reduce((sum, point) =>
+        sum + stackGroups.reduce((subtotal, group) =>
+          subtotal + num(point[group.completedKey]), 0), 0);
+      const outstanding = points.reduce((sum, point) =>
+        sum + stackGroups.reduce((subtotal, group) =>
+          subtotal + num(point[group.outstandingKey]), 0), 0);
+      els.factoryHistoryStatusNote.textContent =
+        t("{factory} · {type} · {first} ~ {last} · current status", {
+          factory: factoryLabel, type: typeLabel, first, last,
+        });
+      els.factoryHistoryLegend.innerHTML = [
+        ...activeFlows.map((flow) =>
+          `<span><i class="swatch" style="background:${flow.color}"></i>${
+            escapeHtml(t(flow.label))
+          } ${escapeHtml(t("Completed files"))}</span>`
+        ),
+        `<span><i class="swatch outstanding"></i>${
+          escapeHtml(t("Outstanding files (pending + running + failed)"))
+        }</span>`,
+      ].join("");
+      els.factoryHistoryCanvas.setAttribute("aria-label", t(
+        "{factory} {type} landed file status chart. {completed} completed and {outstanding} outstanding of {landed} landed file versions from {first} through {last}.",
+        {
+          factory: factoryLabel,
+          type: typeLabel,
+          completed: fmtNumber(completed),
+          outstanding: fmtNumber(outstanding),
+          landed: fmtNumber(completed + outstanding),
+          first,
+          last,
+        },
+      ));
+      drawGroupedBarChart(els.factoryHistoryCanvas, {
+        points,
+        series: [],
+        stackGroups,
+        maxBarWidth: 20,
+        groupFillRatio: 0.88,
+        yLabel: t("files/day"),
+        showSeriesSummary: false,
+      });
+    }
+
+    function renderRuntimePerformance(status) {
+      const config = status.runtimeConfig || {};
+      const perf = status.runtimePerformance || {};
+      const db = perf.dbStatus || {};
+      els.runtimeConfigNote.textContent = t("Snapshot {time}", { time: fmtDateTime(status.timestamp) });
+      const configItems = [
+        [t("Monitor Refresh"), t("{count} seconds", { count: num(config.monitorIntervalSec) })],
+        [t("Landing Scan Cache"), t("{count} seconds", { count: num(config.landingScanIntervalSec) })],
+        [t("Efficiency Metrics Cache"), t("{count} seconds", { count: num(config.efficiencyRefreshIntervalSec) })],
+        [t("Automatic Recovery"), config.resumeOnStart
+          ? t("Enabled (limit {limit})", { limit: fmtNumber(config.resumeLimit) })
+          : t("Disabled")],
+        [t("Queue Alert Threshold"), fmtNumber(config.alertQueueThreshold)],
+        [t("Bad Rows Directory"), config.badRowsDir || "--"],
+      ];
+      els.runtimeConfigGrid.innerHTML = configItems.map(([label, value]) =>
+        `<div class="config-cell"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`
+      ).join("");
+      els.runtimeDbNote.textContent = perf.available
+        ? t("Current MySQL Sample")
+        : (perf.error || t("Database performance data unavailable"));
+      const dbItems = [
+        [t("Running Threads"), fmtNumber(db.Threads_running)],
+        [t("Connected Threads"), fmtNumber(db.Threads_connected)],
+        [t("Active Transactions"), fmtNumber(perf.activeTransactions)],
+        [t("Transactions Waiting for Locks"), fmtNumber(perf.lockWaits)],
+        [t("Cumulative Row Lock Waits"), fmtNumber(db.Innodb_row_lock_waits)],
+        [t("Cumulative Lock Wait Time"), `${fmtNumber(db.Innodb_row_lock_time)} ${currentLanguage === "zh" ? "毫秒" : "ms"}`],
+      ];
+      els.runtimeDbGrid.innerHTML = dbItems.map(([label, value]) =>
+        `<div class="config-cell"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`
+      ).join("");
+    }
+
+    function renderStages(status) {
+      const rows = status.phaseStats.slice(0, 80);
+      const source = status.dbOverview?.phaseSource
+        || status.checkpoint?.ingestionEfficiencySource
+        || "rebuildSFCParser ingestion";
+      els.stageSourceNote.textContent = t("Last 30 minutes: {source}", { source });
+      if (!rows.length) {
+        els.stageTableBody.innerHTML = `<tr><td colspan="9">${t("No stage performance samples in the last 30 minutes.")}</td></tr>`;
+        return;
+      }
+      els.stageTableBody.innerHTML = rows.map((row) => `
+        <tr>
+          <td>${escapeHtml(row.flowType || "-")}</td>
+          <td>${escapeHtml(t(row.phaseName || "-"))}</td>
+          <td>${fmtNumber(row.n ?? row.sampleCount ?? row.totalCount)}</td>
+          <td>${fmtMs(row.avgMs)}</td>
+          <td>${fmtMs(row.maxMs)}</td>
+          <td>${fmtMs(row.p95Ms)}</td>
+          <td>${fmtRows(row.validRows ?? row.rowsCount)}</td>
+          <td>${fmtRate(row.rowsPerSec)}</td>
+          <td>${fmtRate(row.filesPerMin)}</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderConfig(status) {
+      els.configSourceText.textContent = DASHBOARD_CONFIG.configSource;
+      els.monitorJsonText.textContent = DASHBOARD_CONFIG.monitorJsonPath;
+      els.refreshMsText.textContent = `${DASHBOARD_CONFIG.refreshMs / 1000}${currentLanguage === "zh" ? "秒" : "s"}`;
+      els.thresholdText.textContent = currentLanguage === "zh"
+        ? `队列>${DASHBOARD_CONFIG.queueWarnThreshold}，运行>${DASHBOARD_CONFIG.longRunningWarnSec}秒`
+        : `queue>${DASHBOARD_CONFIG.queueWarnThreshold}, running>${DASHBOARD_CONFIG.longRunningWarnSec}s`;
+    }
+
+    function shorten(value, maxLen) {
+      const text = String(value || "");
+      if (text.length <= maxLen) return text;
+      return `${text.slice(0, Math.max(0, maxLen - 3))}...`;
+    }
+
+    function drawCharts(statusInput) {
+      const status = statusInput || app.status;
+      if (!status) return;
+      drawLineChart(els.queueCanvas, {
+        points: app.history,
+        series: [
+          { key: "queueTotal", label: t("Queue Backlog"), color: "#ffc857" },
+          { key: "runningCount", label: t("Running Tasks"), color: "#38d8ff" },
+          { key: "badRowTotal", label: t("Bad Rows"), color: "#ff647c" }
+        ],
+        yLabel: t("files")
+      });
+      drawLineChart(els.throughputCanvas, {
+        points: (status.checkpoint?.writeIntervals || []).map((row) => ({
+          localTs: Date.parse(row.bucketStart),
+          validRows: num(row.validRows),
+          files: num(row.files)
+        })).filter((row) => Number.isFinite(row.localTs)),
+        series: [
+          { key: "validRows", label: t("Valid Rows Written"), color: "#57e389", format: "rows" },
+          { key: "files", label: t("Completed Files"), color: "#b69cff", format: "number" }
+        ],
+        yLabel: currentLanguage === "zh" ? "30分钟" : "30m"
+      });
+      const intervals = status.runtimePerformance?.phaseIntervals || [];
+      const phaseTotals = {};
+      intervals.forEach((row) => {
+        phaseTotals[row.phaseName] = (phaseTotals[row.phaseName] || 0) + num(row.samples);
+      });
+      const phases = Object.keys(phaseTotals)
+        .sort((a, b) => phaseTotals[b] - phaseTotals[a]).slice(0, 5);
+      const pointsByTime = new Map();
+      intervals.forEach((row) => {
+        const ts = Date.parse(row.bucketStart);
+        if (!Number.isFinite(ts) || !phases.includes(row.phaseName)) return;
+        if (!pointsByTime.has(ts)) pointsByTime.set(ts, { localTs: ts });
+        pointsByTime.get(ts)[`phase_${row.phaseName}`] = num(row.avgMs) / 1000;
+        pointsByTime.get(ts)[`phase_${row.phaseName}_samples`] = num(row.samples);
+      });
+      const colors = ["#38d8ff", "#57e389", "#b69cff", "#ffc857", "#ff647c"];
+      const phaseLabel = (phase) => {
+        const match = String(phase).match(/^(process|material|order|fa)_end_to_end$/);
+        if (!match) return phase;
+        const flow = FLOW_DEFS.find((item) => item.key === match[1]);
+        return `${flow ? t(flow.label) : match[1]} End-to-End`;
+      };
+      drawLineChart(els.stageTrendCanvas, {
+        points: [...pointsByTime.values()].sort((a, b) => a.localTs - b.localTs),
+        series: phases.map((phase, index) => ({
+          key: `phase_${phase}`, label: phaseLabel(phase),
+          sampleKey: `phase_${phase}_samples`,
+          color: colors[index], format: "durationSeconds",
+        })),
+        yLabel: t("seconds")
+      });
+      els.stageTrendLegend.innerHTML = phases.map((phase, index) =>
+        `<span><i class="swatch" style="background:${colors[index]}"></i>${
+          escapeHtml(phaseLabel(phase))
+        }</span>`
+      ).join("");
+      els.stageTrendNote.textContent = t(
+        "Real-time source: {source} · refreshed every {seconds}s",
+        {
+          source: status.runtimePerformance?.phaseSource || "--",
+          seconds: DASHBOARD_CONFIG.refreshMs / 1000,
+        },
+      );
+      const dailyPoints = status.dailyProcessedTrend30d || [];
+      [
+        els.dailyProcessedProcessCanvas,
+        els.dailyProcessedMaterialCanvas,
+        els.dailyProcessedOrderCanvas,
+        els.dailyProcessedFaCanvas,
+      ].forEach((canvas) => {
+        canvas.style.minWidth = "760px";
+      });
+      const dailyStatusStack = (flow) => [{
+        completedKey: `${flow.key}Completed`,
+        outstandingKey: `${flow.key}Outstanding`,
+        label: t(flow.label),
+        color: flow.color,
+      }];
+      drawGroupedBarChart(els.dailyProcessedProcessCanvas, {
+        points: dailyPoints,
+        series: [],
+        stackGroups: dailyStatusStack(FLOW_DEFS[0]),
+        maxBarWidth: 20,
+        yLabel: t("files/day"),
+        showSeriesSummary: false,
+      });
+      drawGroupedBarChart(els.dailyProcessedMaterialCanvas, {
+        points: dailyPoints,
+        series: [],
+        stackGroups: dailyStatusStack(FLOW_DEFS[1]),
+        maxBarWidth: 20,
+        yLabel: t("files/day"),
+        showSeriesSummary: false,
+      });
+      drawGroupedBarChart(els.dailyProcessedOrderCanvas, {
+        points: dailyPoints,
+        series: [],
+        stackGroups: dailyStatusStack(FLOW_DEFS[2]),
+        maxBarWidth: 20,
+        yLabel: t("files/day"),
+        showSeriesSummary: false,
+      });
+      drawGroupedBarChart(els.dailyProcessedFaCanvas, {
+        points: dailyPoints,
+        series: [],
+        stackGroups: dailyStatusStack(FLOW_DEFS[3]),
+        maxBarWidth: 20,
+        yLabel: t("files/day"),
+        showSeriesSummary: false,
+      });
+      if (els.dailyProcessedNote) {
+        const points = status.dailyProcessedTrend30d || [];
+        const first = points[0]?.dateKey || "--";
+        const last = points[points.length - 1]?.dateKey || "--";
+        els.dailyProcessedNote.textContent = t("Original source date · current checkpoint status · {first} ~ {last}", {
+          first, last
+        });
+      }
+      renderFactoryHistoryCharts(status);
+    }
+
+    function drawLineChart(canvas, config) {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const width = Math.max(320, Math.floor(rect.width));
+      const height = Math.max(240, Math.floor(rect.height));
+      if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const pad = { left: 58, right: 20, top: 18, bottom: 42 };
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+      const points = config.points.length ? config.points : [{ localTs: Date.now(), queueTotal: 0, runningCount: 0, badRowTotal: 0, rowRate: 0, fileRate: 0 }];
+      const allValues = [];
+      for (const p of points) {
+        for (const s of config.series) allValues.push(num(p[s.key]));
+      }
+      let maxY = Math.max(...allValues, 10) * 1.18;
+      const minTime = points[0].localTs || Date.now();
+      const maxTime = points[points.length - 1].localTs || Date.now();
+      const span = Math.max(1, maxTime - minTime);
+      canvas._lineChartHoverData = {
+        points,
+        series: config.series,
+        pad,
+        plotW,
+        plotH,
+        minTime,
+        maxTime,
+        span,
+      };
+
+      ctx.fillStyle = "#07131d";
+      ctx.fillRect(0, 0, width, height);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.18)";
+      ctx.lineWidth = 1;
+      ctx.font = "12px Segoe UI, Arial";
+      ctx.fillStyle = "#95a8ba";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+
+      for (let i = 0; i <= 4; i += 1) {
+        const y = pad.top + plotH - plotH * (i / 4);
+        const value = maxY * (i / 4);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(width - pad.right, y);
+        ctx.stroke();
+        ctx.fillText(shortNumber(value), pad.left - 9, y);
+      }
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let i = 0; i <= 4; i += 1) {
+        const x = pad.left + plotW * (i / 4);
+        const t = minTime + span * (i / 4);
+        ctx.fillText(fmtClock(t), x, height - pad.bottom + 13);
+      }
+
+      ctx.strokeStyle = "rgba(203, 216, 229, 0.35)";
+      ctx.beginPath();
+      ctx.moveTo(pad.left, pad.top);
+      ctx.lineTo(pad.left, pad.top + plotH);
+      ctx.lineTo(width - pad.right, pad.top + plotH);
+      ctx.stroke();
+
+      config.series.forEach((series, seriesIndex) => {
+        ctx.strokeStyle = series.color;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        points.forEach((point, index) => {
+          const x = pad.left + ((point.localTs - minTime) / span) * plotW;
+          const y = pad.top + plotH - (num(point[series.key]) / maxY) * plotH;
+          if (index === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        const last = points[points.length - 1];
+        const lastX = pad.left + ((last.localTs - minTime) / span) * plotW;
+        const lastY = pad.top + plotH - (num(last[series.key]) / maxY) * plotH;
+        ctx.fillStyle = series.color;
+        ctx.beginPath();
+        ctx.arc(lastX, lastY, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = "700 12px Segoe UI, Arial";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "top";
+        ctx.fillText(`${series.label}: ${shortNumber(num(last[series.key]))}`, width - pad.right, pad.top + seriesIndex * 18);
+      });
+
+      ctx.fillStyle = "#95a8ba";
+      ctx.font = "12px Segoe UI, Arial";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(config.yLabel, pad.left, pad.top - 2);
+    }
+
+    function drawGroupedBarChart(canvas, config) {
+      if (!canvas) return;
+      canvas._barHitRegions = [];
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const width = Math.max(320, Math.floor(rect.width));
+      const height = Math.max(240, Math.floor(rect.height));
+      if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const pad = { left: 52, right: 12, top: 18, bottom: 60 };
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+      const points = config.points.length ? config.points : [{ dateLabel: "--" }];
+      const maxValue = Math.max(
+        10,
+        ...(config.stackGroups
+          ? points.flatMap((point) => config.stackGroups.map((group) =>
+            num(point[group.completedKey]) + num(point[group.outstandingKey])
+          ))
+          : points.flatMap((point) =>
+            config.series.map((series) => num(point[series.key]))
+          )),
+      ) * 1.15;
+
+      ctx.fillStyle = "#07131d";
+      ctx.fillRect(0, 0, width, height);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.18)";
+      ctx.lineWidth = 1;
+      ctx.font = "12px Segoe UI, Arial";
+      ctx.fillStyle = "#95a8ba";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i <= 4; i += 1) {
+        const y = pad.top + plotH - plotH * (i / 4);
+        const value = maxValue * (i / 4);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(width - pad.right, y);
+        ctx.stroke();
+        ctx.fillText(shortNumber(value), pad.left - 9, y);
+      }
+
+      ctx.strokeStyle = "rgba(203, 216, 229, 0.35)";
+      ctx.beginPath();
+      ctx.moveTo(pad.left, pad.top);
+      ctx.lineTo(pad.left, pad.top + plotH);
+      ctx.lineTo(width - pad.right, pad.top + plotH);
+      ctx.stroke();
+
+      const groupWidth = plotW / Math.max(1, points.length);
+      const seriesCount = Math.max(
+        1,
+        config.stackGroups?.length || config.series.length,
+      );
+      const innerGap = Math.min(8, Math.max(2, groupWidth * 0.06));
+      const usableGroupWidth = Math.max(
+        10,
+        groupWidth * (config.groupFillRatio || 0.72),
+      );
+      const maxBarWidth = config.maxBarWidth || 14;
+      const barWidth = config.stackGroups
+        ? Math.max(
+          2,
+          Math.min(maxBarWidth, (usableGroupWidth - innerGap * (seriesCount - 1)) / seriesCount),
+        )
+        : Math.max(
+          2,
+          Math.min(maxBarWidth, (usableGroupWidth - innerGap * (seriesCount - 1)) / seriesCount),
+        );
+      const barSpan = config.stackGroups
+        ? barWidth * seriesCount + innerGap * (seriesCount - 1)
+        : barWidth * seriesCount + innerGap * (seriesCount - 1);
+      points.forEach((point, index) => {
+        const groupStart = pad.left + index * groupWidth + (groupWidth - barSpan) / 2;
+        if (config.stackGroups) {
+          config.stackGroups.forEach((group, groupIndex) => {
+            const completed = num(point[group.completedKey]);
+            const outstanding = num(point[group.outstandingKey]);
+            const x = groupStart + groupIndex * (barWidth + innerGap);
+            const completedH = (completed / maxValue) * plotH;
+            const outstandingH = (outstanding / maxValue) * plotH;
+            const bottom = pad.top + plotH;
+            if (completed > 0) {
+              ctx.fillStyle = group.color;
+              ctx.fillRect(x, bottom - completedH, Math.max(1, barWidth), completedH);
+              canvas._barHitRegions.push({
+                x, y: bottom - completedH, width: Math.max(1, barWidth),
+                height: completedH, date: point.dateKey || point.dateLabel,
+                flow: group.label, kind: "completed", value: completed,
+                total: completed + outstanding,
+                backlogFactories: point[group.backlogFactoriesKey] || [],
+              });
+            }
+            if (outstanding > 0) {
+              ctx.fillStyle = "#6f7f8f";
+              ctx.fillRect(
+                x,
+                bottom - completedH - outstandingH,
+                Math.max(1, barWidth),
+                outstandingH,
+              );
+              canvas._barHitRegions.push({
+                x, y: bottom - completedH - outstandingH,
+                width: Math.max(1, barWidth), height: outstandingH,
+                date: point.dateKey || point.dateLabel,
+                flow: group.label, kind: "outstanding", value: outstanding,
+                total: completed + outstanding,
+                backlogFactories: point[group.backlogFactoriesKey] || [],
+              });
+            }
+          });
+          return;
+        }
+        config.series.forEach((series, seriesIndex) => {
+          const value = num(point[series.key]);
+          if (value <= 0) return;
+          const barH = (value / maxValue) * plotH;
+          const x = groupStart + seriesIndex * (barWidth + innerGap);
+          const y = pad.top + plotH - barH;
+          ctx.fillStyle = series.color;
+          ctx.fillRect(x, y, Math.max(1, barWidth), barH);
+          ctx.fillStyle = "#f5f9ff";
+          ctx.font = "700 11px Segoe UI, Arial";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          const labelY = Math.min(
+            pad.top + plotH - 2,
+            Math.max(pad.top + 12, y - 3),
+          );
+          ctx.fillText(
+            `${Math.round(value)}`,
+            x + Math.max(1, barWidth) / 2,
+            labelY,
+          );
+        });
+      });
+
+      ctx.fillStyle = "#a9bbcd";
+      ctx.font = "11px Segoe UI, Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      const tickStep = Math.max(1, Math.ceil(points.length / 10));
+      points.forEach((point, index) => {
+        if (index % tickStep !== 0 && index !== points.length - 1) return;
+        const x = pad.left + groupWidth * (index + 0.5);
+        ctx.fillText(point.dateLabel || "--", x, height - pad.bottom + 14);
+      });
+
+      if (config.showSeriesSummary !== false) {
+        const last = points[points.length - 1] || {};
+        ctx.font = "700 12px Segoe UI, Arial";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "top";
+        config.series.forEach((series, index) => {
+          ctx.fillStyle = series.color;
+          ctx.fillText(
+            `${series.label}: ${shortNumber(num(last[series.key]))}`,
+            width - pad.right,
+            pad.top + index * 18,
+          );
+        });
+      }
+
+      ctx.fillStyle = "#95a8ba";
+      ctx.font = "12px Segoe UI, Arial";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(config.yLabel, pad.left, pad.top - 2);
+    }
+
+    function shortNumber(value) {
+      const n = num(value);
+      if (n >= 100000000) return `${(n / 100000000).toFixed(1)}x100M`;
+      if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
+      if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
+      if (n > 0 && n < 1) return n.toFixed(2);
+      return `${Math.round(n)}`;
+    }
+
+    function formatLineChartValue(value, format) {
+      if (format === "rows") return fmtRows(value);
+      if (format === "ms") return fmtMs(value);
+      if (format === "durationSeconds") {
+        const seconds = num(value);
+        if (seconds >= 3600) return `${(seconds / 3600).toFixed(2)} h`;
+        if (seconds >= 60) return `${(seconds / 60).toFixed(2)} min`;
+        return `${seconds.toFixed(1)} s`;
+      }
+      return fmtNumber(value);
+    }
+
+    function positionChartTooltip(tooltip, event) {
+      const margin = 8;
+      const gap = 14;
+      tooltip.hidden = false;
+      const box = tooltip.getBoundingClientRect();
+      let left = event.clientX + gap;
+      let top = event.clientY + gap;
+      if (left + box.width > window.innerWidth - margin) {
+        left = event.clientX - box.width - gap;
+      }
+      if (top + box.height > window.innerHeight - margin) {
+        top = event.clientY - box.height - gap;
+      }
+      tooltip.style.left = `${clamp(
+        left, margin, Math.max(margin, window.innerWidth - box.width - margin)
+      )}px`;
+      tooltip.style.top = `${clamp(
+        top, margin, Math.max(margin, window.innerHeight - box.height - margin)
+      )}px`;
+    }
+
+    function bindLineChartTooltip(canvas) {
+      canvas.addEventListener("mousemove", (event) => {
+        const data = canvas._lineChartHoverData;
+        if (!data || !data.points.length) {
+          els.lineChartTooltip.hidden = true;
+          return;
+        }
+        const rect = canvas.getBoundingClientRect();
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+        if (x < data.pad.left || x > data.pad.left + data.plotW
+            || y < data.pad.top || y > data.pad.top + data.plotH) {
+          els.lineChartTooltip.hidden = true;
+          return;
+        }
+        const targetTs = data.minTime
+          + ((x - data.pad.left) / Math.max(1, data.plotW)) * data.span;
+        const point = data.points.reduce((nearest, candidate) =>
+          Math.abs(candidate.localTs - targetTs) < Math.abs(nearest.localTs - targetTs)
+            ? candidate
+            : nearest
+        );
+        els.lineChartTooltip.innerHTML = [
+          `<strong>${escapeHtml(fmtDateTime(point.localTs))}</strong>`,
+          ...data.series.map((series) =>
+            `<span style="color:${series.color}">●</span> ${
+              escapeHtml(series.label)
+            }: ${escapeHtml(formatLineChartValue(point[series.key], series.format))}${
+              series.sampleKey && num(point[series.sampleKey]) > 0
+                ? ` · ${escapeHtml(t("Samples"))}: ${
+                  escapeHtml(fmtNumber(point[series.sampleKey]))
+                }`
+                : ""
+            }`
+          ),
+        ].join("<br>");
+        positionChartTooltip(els.lineChartTooltip, event);
+      });
+      canvas.addEventListener("mouseleave", () => {
+        els.lineChartTooltip.hidden = true;
+      });
+    }
+
+    function bindBarChartTooltip(canvas, tooltip) {
+      const showTooltip = (event) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+        const region = (canvas._barHitRegions || []).find((item) =>
+          x >= item.x && x <= item.x + item.width
+          && y >= item.y && y <= item.y + item.height
+        );
+        if (!region) {
+          tooltip.hidden = true;
+          return;
+        }
+        const statusLabel = region.kind === "completed"
+          ? t("Completed files")
+          : t("Outstanding files (pending + running + failed)");
+        const backlogLine = region.kind === "outstanding"
+          && region.backlogFactories?.length
+          ? `${escapeHtml(t("Backlog factories"))}: ${region.backlogFactories.map((item) =>
+              `${escapeHtml(item.factory)} (${escapeHtml(fmtNumber(item.outstanding))})`
+            ).join(", ")}`
+          : "";
+        tooltip.innerHTML = [
+          `<strong>${escapeHtml(region.flow)}</strong>`,
+          `${escapeHtml(t("Date"))}: ${escapeHtml(region.date || "--")}`,
+          `${escapeHtml(statusLabel)}: ${escapeHtml(fmtNumber(region.value))}`,
+          `${escapeHtml(t("Landed total"))}: ${escapeHtml(fmtNumber(region.total))}`,
+          backlogLine,
+        ].filter(Boolean).join("<br>");
+        positionChartTooltip(tooltip, event);
+      };
+      canvas.addEventListener("mousemove", showTooltip);
+      canvas.addEventListener("click", showTooltip);
+      canvas.addEventListener("mouseleave", () => {
+        tooltip.hidden = true;
+      });
+    }
+
+    async function tick() {
+      try {
+        const status = await loadStatus();
+        app.status = status;
+        appendHistory(status);
+        render(status, true);
+      } catch (err) {
+        const fallback = app.status || normalizeSnapshot({
+          timestamp: new Date().toISOString(),
+          database: DASHBOARD_CONFIG.databaseName,
+          root: "/mnt/HDZipPackage",
+          daemonRunning: false,
+          badRows: { available: false, error: String(err.message || err) },
+          dailyProduction: {},
+          dbOverview: { available: false, error: String(err.message || err) },
+          queue: { queueDepth: {} },
+          stats: {}
+        });
+        render(fallback, false);
+      }
+    }
+
+    function boot() {
+      applyStaticTranslations();
+      document.getElementById("languageToggle").addEventListener("click", () => {
+        currentLanguage = currentLanguage === "en" ? "zh" : "en";
+        try {
+          localStorage.setItem(LANGUAGE_STORAGE_KEY, currentLanguage);
+        } catch (_) {
+          // The dashboard still switches when storage is unavailable.
+        }
+        applyStaticTranslations();
+        if (app.status) render(app.status, Boolean(app.activeEndpoint));
+      });
+      els.dailyFactoryDate.addEventListener("change", () => {
+        app.dailyFactoryDate = els.dailyFactoryDate.value;
+        if (app.status) renderDailyFactoryStatus(app.status);
+      });
+      els.dailyFactoryTodayButton.addEventListener("click", () => {
+        app.dailyFactoryDate = "";
+        if (app.status) renderDailyFactoryStatus(app.status);
+      });
+      els.factoryHistoryFactory.addEventListener("change", () => {
+        app.factoryHistoryFactory = els.factoryHistoryFactory.value;
+        if (app.status) renderFactoryHistoryCharts(app.status);
+      });
+      els.factoryHistoryFlow.addEventListener("change", () => {
+        app.factoryHistoryFlow = els.factoryHistoryFlow.value;
+        if (app.status) renderFactoryHistoryCharts(app.status);
+      });
+      els.factoryHistoryDatePicker.addEventListener("click", (event) => {
+        event.stopPropagation();
+      });
+      els.factoryHistoryDateTrigger.addEventListener("click", () => {
+        const opening = els.factoryHistoryDateCalendar.hidden;
+        els.factoryHistoryDateCalendar.hidden = !opening;
+        els.factoryHistoryDateTrigger.setAttribute("aria-expanded", String(opening));
+        if (opening) {
+          app.factoryHistoryCalendarMonth = (
+            app.factoryHistoryDateEnd
+            || app.factoryHistoryDateStart
+            || app.factoryHistoryCalendarMax
+          ).slice(0, 7);
+          renderFactoryHistoryDateCalendar();
+        }
+      });
+      els.factoryHistoryPrevMonth.addEventListener("click", () => {
+        app.factoryHistoryCalendarMonth = shiftCalendarMonth(
+          app.factoryHistoryCalendarMonth, -1
+        );
+        renderFactoryHistoryDateCalendar();
+      });
+      els.factoryHistoryNextMonth.addEventListener("click", () => {
+        app.factoryHistoryCalendarMonth = shiftCalendarMonth(
+          app.factoryHistoryCalendarMonth, 1
+        );
+        renderFactoryHistoryDateCalendar();
+      });
+      els.factoryHistoryCalendarGrid.addEventListener("click", (event) => {
+        const day = event.target.closest(".factory-date-day[data-date]");
+        if (!day || day.disabled) return;
+        event.preventDefault();
+        if (!app.factoryHistoryDateSelecting) {
+          app.factoryHistoryDateSelecting = true;
+          app.factoryHistoryDateAnchor = day.dataset.date;
+          app.factoryHistoryDateHover = day.dataset.date;
+          app.factoryHistoryDateStart = day.dataset.date;
+          app.factoryHistoryDateEnd = day.dataset.date;
+          if (app.status) renderFactoryHistoryCharts(app.status);
+          else renderFactoryHistoryDateCalendar();
+          return;
+        }
+        const [start, end] = orderedDateRange(
+          app.factoryHistoryDateAnchor,
+          day.dataset.date
+        );
+        app.factoryHistoryDateStart = start;
+        app.factoryHistoryDateEnd = end;
+        app.factoryHistoryDateSelecting = false;
+        app.factoryHistoryDateAnchor = "";
+        app.factoryHistoryDateHover = "";
+        els.factoryHistoryDateCalendar.hidden = true;
+        els.factoryHistoryDateTrigger.setAttribute("aria-expanded", "false");
+        if (app.status) renderFactoryHistoryCharts(app.status);
+      });
+      els.factoryHistoryCalendarGrid.addEventListener("mouseover", (event) => {
+        if (!app.factoryHistoryDateSelecting) return;
+        const day = event.target.closest(".factory-date-day[data-date]");
+        if (!day || day.disabled || day.dataset.date === app.factoryHistoryDateHover) return;
+        app.factoryHistoryDateHover = day.dataset.date;
+        renderFactoryHistoryDateCalendar();
+      });
+      document.addEventListener("click", () => {
+        app.factoryHistoryDateSelecting = false;
+        app.factoryHistoryDateAnchor = "";
+        app.factoryHistoryDateHover = "";
+        els.factoryHistoryDateCalendar.hidden = true;
+        els.factoryHistoryDateTrigger.setAttribute("aria-expanded", "false");
+      });
+      els.factoryHistoryLast30Button.addEventListener("click", () => {
+        app.factoryHistoryDateStart = "";
+        app.factoryHistoryDateEnd = "";
+        app.factoryHistoryDateAnchor = "";
+        app.factoryHistoryDateHover = "";
+        app.factoryHistoryDateSelecting = false;
+        if (app.status) renderFactoryHistoryCharts(app.status);
+      });
+      [
+        els.dailyProcessedProcessCanvas,
+        els.dailyProcessedMaterialCanvas,
+        els.dailyProcessedOrderCanvas,
+        els.dailyProcessedFaCanvas,
+      ].forEach((canvas) =>
+        bindBarChartTooltip(canvas, els.dailyProcessedTooltip)
+      );
+      bindBarChartTooltip(
+        els.factoryHistoryCanvas,
+        els.factoryHistoryTooltip,
+      );
+      [els.queueCanvas, els.throughputCanvas, els.stageTrendCanvas]
+        .forEach(bindLineChartTooltip);
+      els.configSourceText.textContent = DASHBOARD_CONFIG.configSource;
+      els.monitorJsonText.textContent = DASHBOARD_CONFIG.monitorJsonPath;
+      els.refreshMsText.textContent = `${DASHBOARD_CONFIG.refreshMs / 1000}${currentLanguage === "zh" ? "秒" : "s"}`;
+      els.thresholdText.textContent = currentLanguage === "zh"
+        ? `队列>${DASHBOARD_CONFIG.queueWarnThreshold}，运行>${DASHBOARD_CONFIG.longRunningWarnSec}秒`
+        : `queue>${DASHBOARD_CONFIG.queueWarnThreshold}, running>${DASHBOARD_CONFIG.longRunningWarnSec}s`;
+      tick();
+      app.timer = window.setInterval(tick, DASHBOARD_CONFIG.refreshMs);
+      window.addEventListener("resize", drawCharts);
+    }
+
+    boot();
+  </script>
+</body>
+</html>

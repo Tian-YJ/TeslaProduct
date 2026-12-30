@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.env
+*.local.json
+.venv/
+__pycache__/
+*.pyc
+.portal-state/
+.env.*
+!.env.example
+!.env.*.example
+*.key
+*.pem
+
+# Database: ignore bulk archives and old dumps; allow the small “upload bundle” below
+DataBase/*
+!DataBase/README.md
+!DataBase/TeslaProduct_PostgreSQL_20261221_231900.dump
+!DataBase/TeslaProduct_PostgreSQL_schema_20261221_231900.sql
+!DataBase/TeslaProduct_ClickHouse_schema_20261221_231900.sql
